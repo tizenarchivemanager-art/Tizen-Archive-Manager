@@ -364,6 +364,25 @@ class MainViewModelTest {
     }
 
     @Test
+    fun `Gear S Plugin satisfies the Gear plugin requirement`() {
+        platform.installedPackages.remove("com.samsung.android.geargplugin")
+        platform.installedPackages.add("com.samsung.android.gearoplugin")
+        val vm = viewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertTrue(Missing.GEAR_PLUGIN !in vm.state.value.missing)
+        assertTrue(vm.state.value.missing.isEmpty())
+    }
+
+    @Test
+    fun `Galaxy Watch Gear Plugin still satisfies the Gear plugin requirement`() {
+        platform.installedPackages.remove("com.samsung.android.gearoplugin")
+        val vm = viewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertTrue(Missing.GEAR_PLUGIN !in vm.state.value.missing)
+        assertTrue(vm.state.value.missing.isEmpty())
+    }
+
+    @Test
     fun `incoming files are accepted when they are Tizen packages and rejected otherwise`() {
         val ok = Uri.parse("content://other/ok")
         val bad = Uri.parse("content://other/bad")
