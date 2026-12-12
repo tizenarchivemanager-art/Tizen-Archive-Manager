@@ -24,7 +24,7 @@ class WatchInstallerTest {
         override fun shell(command: String, onLine: (String) -> Unit): String {
             steps += command
             if (failOn != null && command.startsWith(failOn!!)) throw SdbException(SdbError.DISCONNECTED, "gone")
-            val out = answers.entries.firstOrNull { command.startsWith(it.key) }?.value ?: ""
+            val out = answers.entries.firstOrNull { command.contains(it.key) }?.value ?: ""
             out.lines().forEach(onLine)
             return out
         }
@@ -99,11 +99,28 @@ class WatchInstallerTest {
     }
 
     @Test
-    fun `a refusal is returned and the file is still removed`() {
-        val service = FakeService().also { it.answers["pkgcmd -i"] = "key[error] val[-24]\nkey[end] val[fail]\nprocessing result : Image error [-24] failed" }
+    fun `image error retries normal installation and succeeds`() {
+        val service = FakeService().also {
+            it.answers["-w 2>&1"] = "key[error] val[-24]\nkey[end] val[fail]\nprocessing result : Image error [-24] failed"
+            it.answers[" 2>&1"] = ok
+        }
+        val result = WatchInstaller(service).install(packageFile(), PackageType.WGT)
+        assertTrue(result.success)
+        assertEquals(2, service.steps.count { it.startsWith("pkgcmd -i ") })
+        assertTrue(service.steps.any { it.startsWith("pkgcmd -i -t wgt -p ") && it.endsWith(" -w 2>&1") })
+        assertTrue(service.steps.any { it.startsWith("pkgcmd -i -t wgt -p ") && !it.contains(" -w ") && it.endsWith(" 2>&1") })
+        assertTrue(service.steps.last().startsWith("rm -f "))
+    }
+
+    @Test
+    fun `non image errors do not retry normal installation`() {
+        val service = FakeService().also {
+            it.answers["pkgcmd -i"] = "key[error] val[-12]\nkey[end] val[fail]\nprocessing result : Check certificate error [-12] failed"
+        }
         val result = WatchInstaller(service).install(packageFile(), PackageType.WGT)
         assertFalse(result.success)
-        assertEquals(-24, result.code)
+        assertEquals(-12, result.code)
+        assertEquals(1, service.steps.count { it.startsWith("pkgcmd -i ") })
         assertTrue(service.steps.last().startsWith("rm -f "))
     }
 

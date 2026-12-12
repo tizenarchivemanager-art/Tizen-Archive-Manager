@@ -39,7 +39,8 @@ public class WatchPackage(
 )
 
 /**
- * Installs and removes packages on a watch through `pkgcmd -w`, the mode that accepts store-signed packages.
+ * Installs and removes packages on a watch through `pkgcmd`. It first tries `-w`, the mode used for store-signed
+ * packages; watches that cannot mount the package in that mode get the normal install as a fallback.
  * Shell commands are built only from constants and values checked here, never from text inside a package.
  */
 public class WatchInstaller(private val service: SdbService, private val remoteDir: String = DEFAULT_DIR) {
@@ -55,18 +56,26 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
         try {
             val total = file.length()
             file.inputStream().use { input -> service.push(remote, input) { progress(InstallProgress.Uploading(it, total)) } }
-            progress(InstallProgress.Installing(null))
-            val output = PkgcmdOutput()
-            service.shell("pkgcmd -i -t ${type.pkgcmdName} -p $remote -w 2>&1") { line ->
-                output.feed(line)?.let { progress(InstallProgress.Installing(it)) }
-            }
-            return output.result()
+            val mounted = runInstall("pkgcmd -i -t ${type.pkgcmdName} -p $remote -w 2>&1", progress)
+            if (mounted.success || mounted.code != IMAGE_ERROR) return mounted
+
+            // Some Tizen versions cannot mount packages with -w. Retry once using the normal unpacking path.
+            return runInstall("pkgcmd -i -t ${type.pkgcmdName} -p $remote 2>&1", progress)
         } finally {
             try {
                 service.shell("rm -f $remote")
             } catch (_: SdbException) {
             }
         }
+    }
+
+    private fun runInstall(command: String, progress: (InstallProgress) -> Unit): PkgcmdResult {
+        progress(InstallProgress.Installing(null))
+        val output = PkgcmdOutput()
+        service.shell(command) { line ->
+            output.feed(line)?.let { progress(InstallProgress.Installing(it)) }
+        }
+        return output.result()
     }
 
     /** Every package the watch lists, system ones included: the output does not tell them apart. */
@@ -216,6 +225,8 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
 
     public companion object {
         public const val DEFAULT_DIR: String = "/home/owner/share/tmp/sdk_tools"
+        /** pkgcmd's "Image error": -w could not mount the package; normal installation may still work. */
+        private const val IMAGE_ERROR = -24
         private val HEX16 = "[0-9a-f]".repeat(16)
         private val PACKAGE_ID = Regex("[A-Za-z0-9._][A-Za-z0-9._-]{0,127}")
         private val LIST_LINE = Regex("pkg_type \\[(\\w+)]\\s+pkgid \\[([^\\]]+)]\\s+name \\[(.*)]\\s+version \\[([^\\]]*)]")
