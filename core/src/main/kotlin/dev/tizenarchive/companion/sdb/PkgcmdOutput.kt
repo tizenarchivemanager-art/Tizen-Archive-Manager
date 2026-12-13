@@ -37,6 +37,7 @@ public class PkgcmdOutput {
         val PERCENT = Regex("key\\[install_percent] val\\[(\\d+)]")
         val END = Regex("key\\[end] val\\[(ok|fail)]")
         val ERROR = Regex("key\\[error] val\\[(-?\\d+)]")
+        val ERROR_DETAIL = Regex("error message:\\s*:?(.*)$", RegexOption.IGNORE_CASE)
         val RESULT = Regex("processing result : (.*?) \\[(-?\\d+)] failed")
     }
 }
