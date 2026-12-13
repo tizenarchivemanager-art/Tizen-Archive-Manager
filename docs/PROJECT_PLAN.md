@@ -128,7 +128,7 @@ Before an independent public release, verify that:
 ### Additional package-specific test results (2026-12-13)
 
 - The initial SDB authorization is required only when first establishing trust. After that one-time confirmation, the user's Wi-Fi installations complete without further on-watch confirmation prompts.
-- Test package "Camara Controller" was refused with `Operation not allowed [-4]`.
+- Test package "Camera Controller" was refused with `Operation not allowed [-4]`.
 - Test package "CatchThemAll" was refused with `Undefined Error [-27]`.
 - These are package-manager installation failures, distinct from the earlier intermittent SDB connection/authorization messages. Do not treat them as evidence that the SDB key was rejected.
 
@@ -170,3 +170,11 @@ Before an independent public release, verify that:
 - The TransGear archive record is package ID YVmWNadn2z, version 1.1.0, WGT, Tizen API 2.2. It is marked "Not verified" because the signing CA is unknown. Its author signature is intact, but its distributor certificate was issued by "GEAR2 DEVELOPER Public CA Class", which the analyzer does not recognize; the displayed certificate validity is 2014-05-20 to 2016-05-19. This strongly aligns with the observed Check certificate error [-12].
 - The archive record lists Gear S2 through Galaxy Watch 3 as target watches, but its analyzer verdict explicitly says installation cannot be predicted. Do not equate the target-device label with a verified installation.
 - Find the corresponding archive records for Camera Controller and CatchThemAll and compare their package API/profile/signature metadata against the Gear S3 running Tizen 4.0.0.7.
+
+
+### Camera Controller compatibility clarification (2026-12-13)
+
+- Samsung's official community support response states that Camera Controller is not supported on Gear S3 because its hardware specifications differ. The response was posted by a Samsung watch-app support representative in 2020: https://eu.community.samsung.com/t5/wearables/gear-s3-frontier/m-p/6735434
+- Samsung's current Camera Controller compatibility guidance lists Galaxy Watch models and later, but does not list Gear S3: https://www.samsung.com/us/support/answer/ANS10006831/
+- This makes an intentional device/profile restriction a stronger explanation for the observed `Operation not allowed [-4]` than the earlier API-version hypothesis alone. The exact archived WGT version still needs to be identified and checked; do not state that the error code universally means this.
+- **IN PROGRESS:** Locate the exact Camera Controller archive record/version and compare its manifest/profile/signature metadata. Treat Gear S3 support as officially unconfirmed/unsupported unless that exact package provides contrary, version-specific evidence.
