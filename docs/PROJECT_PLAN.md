@@ -117,10 +117,10 @@ Before an independent public release, verify that:
 - The initial SDB authorization is required only at first connection/key registration. After that, Wi-Fi installation can complete without another on-watch confirmation. This is expected for a persisted authorized SDB key.
 - A second test package, **Camera Controller**, was refused with `Operation not allowed [-4]`.
 - Samsung documents `Operation not allowed [-4]` as a possible result when a package's API version exceeds the watch platform version; the documented remedy is to use a package targeting an API version supported by the device. This is a package/platform compatibility failure, not an SDB authorization failure.
-- Samsung community support has specifically stated that Camera Controller is not certified/supported for Gear S3. Therefore this test package must not be treated as evidence that the Wi-Fi installer is broken.
+- The error alone does not establish whether Camera Controller is unsupported on Gear S3; inspect the package's declared API version and metadata before making that conclusion.
 - Keep the two failure classes separate in compatibility reporting: connection/authorization errors versus package-manager compatibility refusals. Do not retry `-4` using the `-w` fallback; PR #18 correctly limits that fallback to `-24`.
 
 ### Compatibility follow-up
 
-- **IN PROGRESS:** Check whether the catalog exposes the package's declared Tizen API/platform requirement before installation and whether Gear S3 (Tizen 4.0.0.7) can be marked incompatible with Camera Controller based on authoritative metadata.
+- **IN PROGRESS:** Check whether the catalog exposes the package's declared Tizen API/platform requirement before installation. For Gear S3 (Tizen 4.0.0.7), flag packages targeting a higher API as incompatible when that metadata is available.
 - **TODO:** Add a regression test that `Operation not allowed [-4]` is returned as a package refusal without retrying the alternate install mode.
