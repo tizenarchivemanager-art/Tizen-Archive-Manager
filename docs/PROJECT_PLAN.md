@@ -162,3 +162,11 @@ Before an independent public release, verify that:
 - **IN PROGRESS:** Obtain full raw `pkgcmd` diagnostic lines for the three refusals, especially any `error message:` detail accompanying `-12` and `-27`.
 - **TODO:** Inspect the exact package manifests and signature metadata for Camera Controller, CatchThemAll and TransGear: package type, required Tizen API/platform, author certificate, distributor certificate and signature validity.
 - **TODO:** Consider a small curated explanation layer for known error codes only after the raw message is retained and unknown codes remain visible. Do not claim to support a complete error-code catalogue without an authoritative, version-specific source.
+
+### Package source clarification (2026-12-13)
+
+- The user confirms all three tested WGT files (Camera Controller, CatchThemAll and TransGear) were downloaded from Tizen Archive, including its paginated app catalogue: https://tizen-archive.com/apps?page=1.
+- Prefer the archive's package detail pages and downloadable original WGT files as the source for metadata/signature analysis; do not ask the user to upload files if the archive copy can be retrieved.
+- The TransGear archive record is package ID YVmWNadn2z, version 1.1.0, WGT, Tizen API 2.2. It is marked "Not verified" because the signing CA is unknown. Its author signature is intact, but its distributor certificate was issued by "GEAR2 DEVELOPER Public CA Class", which the analyzer does not recognize; the displayed certificate validity is 2014-05-20 to 2016-05-19. This strongly aligns with the observed Check certificate error [-12].
+- The archive record lists Gear S2 through Galaxy Watch 3 as target watches, but its analyzer verdict explicitly says installation cannot be predicted. Do not equate the target-device label with a verified installation.
+- Find the corresponding archive records for Camera Controller and CatchThemAll and compare their package API/profile/signature metadata against the Gear S3 running Tizen 4.0.0.7.
