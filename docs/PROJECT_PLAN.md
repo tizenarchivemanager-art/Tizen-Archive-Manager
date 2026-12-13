@@ -143,3 +143,22 @@ Before an independent public release, verify that:
 - **TODO:** Inspect the two exact package manifests and signature metadata (API version, profile, package type, author/distributor certificates, and signature validity) before changing installation behavior.
 - **TODO:** Compare each package against the watch's Tizen 4.0.0.7 platform version and supported package type.
 - **TODO:** Keep `-4` and `-27` as package-specific refusals; do not retry them with the `-24` fallback or alter the SDB authorization flow.
+
+### Additional certificate test result (2026-12-13)
+
+- Test package "TransGear" was refused with `Check certificate error [-12]`.
+- Tizen installation troubleshooting documents this code as a certificate-validation failure. Examples include an invalid certificate chain, a device not registered to the distributor certificate, or a non-trusted certificate. The exact underlying reason requires the detailed `pkgcmd` output, not just the summary line.
+- This is a package-signature/trust failure, not an SDB connection or first-time authorization failure. Do not retry it using the `-24` install fallback.
+
+### Error-message casing and parser behavior
+
+- The app does not currently contain a catalogue mapping numeric Tizen package-manager codes to descriptions.
+- `PkgcmdOutput.kt` parses the watch's output using regular expressions. It extracts the text from `processing result : <message> [<code>] failed` and preserves its capitalization as received.
+- Therefore, the lowercase `error` in `Check certificate error` is the package manager's own wording, not a casing rule or a locally generated label.
+- There is a parser and a few representative test fixtures, but no complete list of all Tizen error codes. Unknown codes and messages are passed through rather than translated.
+
+### Follow-up
+
+- **IN PROGRESS:** Obtain full raw `pkgcmd` diagnostic lines for the three refusals, especially any `error message:` detail accompanying `-12` and `-27`.
+- **TODO:** Inspect the exact package manifests and signature metadata for Camera Controller, CatchThemAll and TransGear: package type, required Tizen API/platform, author certificate, distributor certificate and signature validity.
+- **TODO:** Consider a small curated explanation layer for known error codes only after the raw message is retained and unknown codes remain visible. Do not claim to support a complete error-code catalogue without an authoritative, version-specific source.
