@@ -86,3 +86,28 @@ Before an independent public release, verify that:
 - F-Droid metadata and recipes refer to this fork and its final application ID;
 - repository links and distribution metadata are correct;
 - the README and store listings describe the actual supported UI languages accurately.
+
+## 4. Wi-Fi installation reliability and Gear S3 testing
+
+### Current device-test findings (2026-12-13)
+
+- The user successfully transferred and installed a package on the watch over Wi-Fi using the build produced for PR #18.
+- The operation was intermittent and required several attempts.
+- During some attempts the phone reported that the watch did not respond and prompted the user to keep the watch display on.
+- One attempt reported that the watch did not accept the authorization/confirmation request, although no corresponding prompt was visible on the watch.
+- This is evidence that the Wi-Fi/SDB route is functional on the user's setup, but connection and/or first-time key authorization is not yet reliable.
+- The Gear S Plugin detection and Galaxy Wearable route are separate and already confirmed; do not reopen plugin detection as an unresolved task.
+
+### Relevant implementation facts
+
+- The Wi-Fi gateway binds SDB sockets to the Wi-Fi network and connects to the watch on TCP port 26101.
+- A new SDB public key can require on-watch authorization. The current confirmation timeout is 60 seconds; the socket read timeout for normal operations is 120 seconds.
+- The SDB handshake distinguishes authorization timeout, rejected key, busy connection, and ordinary disconnection.
+- PR #18's Image error -24 fallback is in the merged WatchInstaller: it retries once without -w only for that package-manager error. The successful user test indicates that at least one Wi-Fi installation completed after this change, but does not yet isolate which install attempt used the fallback.
+
+### Next investigation
+
+- **IN PROGRESS:** Determine whether the intermittent failures occur during SDB connection, public-key authorization, file transfer, or package installation. Preserve the specific SdbError and stage in diagnostics rather than collapsing distinct failures.
+- **TODO:** Review user-facing messages for authorization timeout/rejection and make clear when the watch must be awake and where an authorization prompt should appear.
+- **TODO:** Add focused tests for handshake timeout/rejection and retry behavior only after the failing stage is identified.
+- **TODO:** Repeat a controlled Wi-Fi install with the watch display kept awake and record the exact message and whether an on-watch authorization prompt appears. Do not repeatedly reset or regenerate the SDB key as a workaround.
