@@ -1,1 +1,1 @@
-Harden package manifest parsing and keep it compatible with Android's XML parser.
+First release of the independent Tizen Archive app. Install it alongside the original. The interface follows your Android system language and falls back to English. Adds Gear S Plugin detection, improves Wi-Fi installation compatibility, preserves detailed watch errors, and hardens package manifest parsing.
