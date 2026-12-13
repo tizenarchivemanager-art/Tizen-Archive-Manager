@@ -178,3 +178,23 @@ Before an independent public release, verify that:
 - Samsung's current Camera Controller compatibility guidance lists Galaxy Watch models and later, but does not list Gear S3: https://www.samsung.com/us/support/answer/ANS10006831/
 - This makes an intentional device/profile restriction a stronger explanation for the observed `Operation not allowed [-4]` than the earlier API-version hypothesis alone. The exact archived WGT version still needs to be identified and checked; do not state that the error code universally means this.
 - **IN PROGRESS:** Locate the exact Camera Controller archive record/version and compare its manifest/profile/signature metadata. Treat Gear S3 support as officially unconfirmed/unsupported unless that exact package provides contrary, version-specific evidence.
+
+### Refined interpretation of package-manager error -27 (2026-12-13)
+
+- Do not classify `Undefined Error [-27]` as a generic "side loading error" without the exact package record and raw `pkgcmd` output.
+- Tizen Archive package pages explicitly document that some Galaxy Store-signed packages install through `pkgcmd -w` even though `sdb install` returns `-27`. For example, the archive's Video Player 2.3.0 page says "Store signature: installs via pkgcmd -w (sdb install returns -27)" and marks that package Installable.
+- This shows that code `-27` is command-path-dependent in at least some Tizen install flows. It does not prove that the user's CatchThemAll `pkgcmd -w` failure has the same cause.
+- The current app already uses `pkgcmd -w` first. The exact CatchThemAll archive page, verdict, signing metadata and full watch output are required before diagnosing its failure. Do not add a retry or alter install mode based only on the numeric code.
+- Archive guidance: a package should be described as installable only when its analyzer verdict says Installable; "Not verified" means the install result cannot be predicted. The archive stores packages unchanged with their original signatures.
+
+### Wi-Fi authorization clarification (2026-12-13)
+
+- The user confirms that on-watch SDB authorization is needed only once when trust is first established. Subsequent Wi-Fi installations do not require another confirmation.
+- Treat the earlier "watch did not respond / keep display on" and invisible authorization message as intermittent initial connection/trust-establishment observations, not a prompt expected on every install.
+- **DONE:** PR #19 documentation update was merged on 2026-12-13 (merge commit `c7a0009865410ac222591acf14c10eb482a20c1e`); all six reported checks passed.
+
+### Package record lookup still required
+
+- **IN PROGRESS:** Identify the exact Tizen Archive package detail records for Camera Controller and CatchThemAll. Names alone have not yet produced a verified exact record; do not infer package IDs or metadata.
+- **DONE:** TransGear exact archive record identified: `YVmWNadn2z`, version 1.1.0, WGT, Tizen API 2.2, Not verified due to unknown distributor CA. The archive shows the distributor certificate as GEAR2 DEVELOPER Public CA Class, validity 2014-05-20 to 2016-05-19.
+- **TODO:** Obtain full raw `pkgcmd` output for the CatchThemAll `-27` and TransGear `-12` attempts, preserving all lines rather than only the summary status.
