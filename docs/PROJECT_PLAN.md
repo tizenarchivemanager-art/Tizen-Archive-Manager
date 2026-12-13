@@ -124,3 +124,22 @@ Before an independent public release, verify that:
 
 - **IN PROGRESS:** Check whether the catalog exposes the package's declared Tizen API/platform requirement before installation. For Gear S3 (Tizen 4.0.0.7), flag packages targeting a higher API as incompatible when that metadata is available.
 - **TODO:** Add a regression test that `Operation not allowed [-4]` is returned as a package refusal without retrying the alternate install mode.
+
+### Additional package-specific test results (2026-12-13)
+
+- The initial SDB authorization is required only when first establishing trust. After that one-time confirmation, the user's Wi-Fi installations complete without further on-watch confirmation prompts.
+- Test package "Camara Controller" was refused with `Operation not allowed [-4]`.
+- Test package "CatchThemAll" was refused with `Undefined Error [-27]`.
+- These are package-manager installation failures, distinct from the earlier intermittent SDB connection/authorization messages. Do not treat them as evidence that the SDB key was rejected.
+
+### Error-code research
+
+- `Operation not allowed [-4]` is documented in Tizen installation troubleshooting as potentially caused by a package API version higher than the target device's platform version. Samsung's baseline SDK guidance gives the same example: package API 5 rejected by a Tizen 4.0.0 device. This is a plausible explanation for the Gear S3 running Tizen 4.0.0.7, but must be verified against the package manifest before drawing a conclusion.
+- `Undefined Error [-27]` appears in Gear S3 sideloading reports with the more specific package-manager text `Side loading error`. The available report does not establish a single root cause. Treat it as an unresolved package/signature/side-loading restriction, not a generic connection failure.
+- The current app displays the package manager's error name and numeric code, but does not yet expose enough package metadata or diagnostic context to explain these failures to the user.
+
+### Next diagnostic actions
+
+- **TODO:** Inspect the two exact package manifests and signature metadata (API version, profile, package type, author/distributor certificates, and signature validity) before changing installation behavior.
+- **TODO:** Compare each package against the watch's Tizen 4.0.0.7 platform version and supported package type.
+- **TODO:** Keep `-4` and `-27` as package-specific refusals; do not retry them with the `-24` fallback or alter the SDB authorization flow.
