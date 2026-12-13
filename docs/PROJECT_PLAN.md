@@ -86,3 +86,95 @@ Before an independent public release, verify that:
 - F-Droid metadata and recipes refer to this fork and its final application ID;
 - repository links and distribution metadata are correct;
 - the README and store listings describe the actual supported UI languages accurately.
+
+## 4. Wi-Fi installation reliability and Gear S3 testing
+
+### Current device-test findings (2026-12-13)
+
+- The user successfully transferred and installed a package on the watch over Wi-Fi using the build produced for PR #18.
+- The operation was intermittent and required several attempts.
+- During some attempts the phone reported that the watch did not respond and prompted the user to keep the watch display on.
+- One attempt reported that the watch did not accept the authorization/confirmation request, although no corresponding prompt was visible on the watch.
+- This is evidence that the Wi-Fi/SDB route is functional on the user's setup, but connection and/or first-time key authorization is not yet reliable.
+- The Gear S Plugin detection and Galaxy Wearable route are separate and already confirmed; do not reopen plugin detection as an unresolved task.
+
+### Relevant implementation facts
+
+- The Wi-Fi gateway binds SDB sockets to the Wi-Fi network and connects to the watch on TCP port 26101.
+- A new SDB public key can require on-watch authorization. The current confirmation timeout is 60 seconds; the socket read timeout for normal operations is 120 seconds.
+- The SDB handshake distinguishes authorization timeout, rejected key, busy connection, and ordinary disconnection.
+- PR #18's Image error -24 fallback is in the merged WatchInstaller: it retries once without -w only for that package-manager error. The successful user test indicates that at least one Wi-Fi installation completed after this change, but does not yet isolate which install attempt used the fallback.
+
+### Next investigation
+
+- **IN PROGRESS:** Determine whether the intermittent failures occur during SDB connection, public-key authorization, file transfer, or package installation. Preserve the specific SdbError and stage in diagnostics rather than collapsing distinct failures.
+- **TODO:** Review user-facing messages for authorization timeout/rejection and make clear when the watch must be awake and where an authorization prompt should appear.
+- **TODO:** Add focused tests for handshake timeout/rejection and retry behavior only after the failing stage is identified.
+- **TODO:** Repeat a controlled Wi-Fi install with the watch display kept awake and record the exact message and whether an on-watch authorization prompt appears. Do not repeatedly reset or regenerate the SDB key as a workaround.
+
+### Follow-up test findings (2026-12-13)
+
+- The initial SDB authorization is required only at first connection/key registration. After that, Wi-Fi installation can complete without another on-watch confirmation. This is expected for a persisted authorized SDB key.
+- A second test package, **Camera Controller**, was refused with `Operation not allowed [-4]`.
+- Samsung documents `Operation not allowed [-4]` as a possible result when a package's API version exceeds the watch platform version; the documented remedy is to use a package targeting an API version supported by the device. This is a package/platform compatibility failure, not an SDB authorization failure.
+- The error alone does not establish whether Camera Controller is unsupported on Gear S3; inspect the package's declared API version and metadata before making that conclusion.
+- Keep the two failure classes separate in compatibility reporting: connection/authorization errors versus package-manager compatibility refusals. Do not retry `-4` using the `-w` fallback; PR #18 correctly limits that fallback to `-24`.
+
+### Compatibility follow-up
+
+- **IN PROGRESS:** Check whether the catalog exposes the package's declared Tizen API/platform requirement before installation. For Gear S3 (Tizen 4.0.0.7), flag packages targeting a higher API as incompatible when that metadata is available.
+- **TODO:** Add a regression test that `Operation not allowed [-4]` is returned as a package refusal without retrying the alternate install mode.
+
+### Additional package-specific test results (2026-12-13)
+
+- The initial SDB authorization is required only when first establishing trust. After that one-time confirmation, the user's Wi-Fi installations complete without further on-watch confirmation prompts.
+- Test package "Camera Controller" was refused with `Operation not allowed [-4]`.
+- Test package "CatchThemAll" was refused with `Undefined Error [-27]`.
+- These are package-manager installation failures, distinct from the earlier intermittent SDB connection/authorization messages. Do not treat them as evidence that the SDB key was rejected.
+
+### Error-code research
+
+- `Operation not allowed [-4]` is documented in Tizen installation troubleshooting as potentially caused by a package API version higher than the target device's platform version. Samsung's baseline SDK guidance gives the same example: package API 5 rejected by a Tizen 4.0.0 device. This is a plausible explanation for the Gear S3 running Tizen 4.0.0.7, but must be verified against the package manifest before drawing a conclusion.
+- `Undefined Error [-27]` appears in Gear S3 sideloading reports with the more specific package-manager text `Side loading error`. The available report does not establish a single root cause. Treat it as an unresolved package/signature/side-loading restriction, not a generic connection failure.
+- The current app displays the package manager's error name and numeric code, but does not yet expose enough package metadata or diagnostic context to explain these failures to the user.
+
+### Next diagnostic actions
+
+- **TODO:** Inspect the two exact package manifests and signature metadata (API version, profile, package type, author/distributor certificates, and signature validity) before changing installation behavior.
+- **TODO:** Compare each package against the watch's Tizen 4.0.0.7 platform version and supported package type.
+- **TODO:** Keep `-4` and `-27` as package-specific refusals; do not retry them with the `-24` fallback or alter the SDB authorization flow.
+
+### Additional certificate test result (2026-12-13)
+
+- Test package "TransGear" was refused with `Check certificate error [-12]`.
+- Tizen installation troubleshooting documents this code as a certificate-validation failure. Examples include an invalid certificate chain, a device not registered to the distributor certificate, or a non-trusted certificate. The exact underlying reason requires the detailed `pkgcmd` output, not just the summary line.
+- This is a package-signature/trust failure, not an SDB connection or first-time authorization failure. Do not retry it using the `-24` install fallback.
+
+### Error-message casing and parser behavior
+
+- The app does not currently contain a catalogue mapping numeric Tizen package-manager codes to descriptions.
+- `PkgcmdOutput.kt` parses the watch's output using regular expressions. It extracts the text from `processing result : <message> [<code>] failed` and preserves its capitalization as received.
+- Therefore, the lowercase `error` in `Check certificate error` is the package manager's own wording, not a casing rule or a locally generated label.
+- There is a parser and a few representative test fixtures, but no complete list of all Tizen error codes. Unknown codes and messages are passed through rather than translated.
+
+### Follow-up
+
+- **IN PROGRESS:** Obtain full raw `pkgcmd` diagnostic lines for the three refusals, especially any `error message:` detail accompanying `-12` and `-27`.
+- **TODO:** Inspect the exact package manifests and signature metadata for Camera Controller, CatchThemAll and TransGear: package type, required Tizen API/platform, author certificate, distributor certificate and signature validity.
+- **TODO:** Consider a small curated explanation layer for known error codes only after the raw message is retained and unknown codes remain visible. Do not claim to support a complete error-code catalogue without an authoritative, version-specific source.
+
+### Package source clarification (2026-12-13)
+
+- The user confirms all three tested WGT files (Camera Controller, CatchThemAll and TransGear) were downloaded from Tizen Archive, including its paginated app catalogue: https://tizen-archive.com/apps?page=1.
+- Prefer the archive's package detail pages and downloadable original WGT files as the source for metadata/signature analysis; do not ask the user to upload files if the archive copy can be retrieved.
+- The TransGear archive record is package ID YVmWNadn2z, version 1.1.0, WGT, Tizen API 2.2. It is marked "Not verified" because the signing CA is unknown. Its author signature is intact, but its distributor certificate was issued by "GEAR2 DEVELOPER Public CA Class", which the analyzer does not recognize; the displayed certificate validity is 2014-05-20 to 2016-05-19. This strongly aligns with the observed Check certificate error [-12].
+- The archive record lists Gear S2 through Galaxy Watch 3 as target watches, but its analyzer verdict explicitly says installation cannot be predicted. Do not equate the target-device label with a verified installation.
+- Find the corresponding archive records for Camera Controller and CatchThemAll and compare their package API/profile/signature metadata against the Gear S3 running Tizen 4.0.0.7.
+
+
+### Camera Controller compatibility clarification (2026-12-13)
+
+- Samsung's official community support response states that Camera Controller is not supported on Gear S3 because its hardware specifications differ. The response was posted by a Samsung watch-app support representative in 2020: https://eu.community.samsung.com/t5/wearables/gear-s3-frontier/m-p/6735434
+- Samsung's current Camera Controller compatibility guidance lists Galaxy Watch models and later, but does not list Gear S3: https://www.samsung.com/us/support/answer/ANS10006831/
+- This makes an intentional device/profile restriction a stronger explanation for the observed `Operation not allowed [-4]` than the earlier API-version hypothesis alone. The exact archived WGT version still needs to be identified and checked; do not state that the error code universally means this.
+- **IN PROGRESS:** Locate the exact Camera Controller archive record/version and compare its manifest/profile/signature metadata. Treat Gear S3 support as officially unconfirmed/unsupported unless that exact package provides contrary, version-specific evidence.
