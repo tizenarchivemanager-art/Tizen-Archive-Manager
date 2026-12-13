@@ -18,9 +18,10 @@ public class PkgcmdOutput {
         PERCENT.find(line)?.let { return it.groupValues[1].toIntOrNull()?.coerceIn(0, 100) }
         END.find(line)?.let { if (it.groupValues[1] == "ok") endOk = true else failed = true }
         ERROR.find(line)?.let { code = it.groupValues[1].toIntOrNull() ?: code }
+        ERROR_DETAIL.find(line)?.let { message = it.groupValues[1].trim() }
         RESULT.find(line)?.let {
             failed = true
-            message = it.groupValues[1].trim()
+            if (message == null) message = it.groupValues[1].trim()
             code = it.groupValues[2].toIntOrNull() ?: code
         }
         return null
@@ -36,6 +37,7 @@ public class PkgcmdOutput {
         val PERCENT = Regex("key\\[install_percent] val\\[(\\d+)]")
         val END = Regex("key\\[end] val\\[(ok|fail)]")
         val ERROR = Regex("key\\[error] val\\[(-?\\d+)]")
+        val ERROR_DETAIL = Regex("error message:\\s*:?(.*)$", RegexOption.IGNORE_CASE)
         val RESULT = Regex("processing result : (.*?) \\[(-?\\d+)] failed")
     }
 }

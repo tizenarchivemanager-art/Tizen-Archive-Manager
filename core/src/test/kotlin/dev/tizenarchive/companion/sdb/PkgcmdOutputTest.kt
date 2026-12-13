@@ -45,6 +45,19 @@ class PkgcmdOutputTest {
     }
 
     @Test
+    fun `a side loading refusal preserves the detailed watch message`() {
+        val text = """
+            __return_cb req_id[1] pkg_type[wgt] pkgid[watch.app] key[error] val[-27] error message: :Side loading error
+            __return_cb req_id[1] pkg_type[wgt] pkgid[watch.app] key[end] val[fail]
+            processing result : Undefined Error [-27] failed
+        """.trimIndent()
+        val (result, _) = parse(text)
+        assertFalse(result.success)
+        assertEquals(-27, result.code)
+        assertEquals("Side loading error", result.message)
+    }
+
+    @Test
     fun `a missing file gives code -5`() {
         val (result, _) = parse("processing result : Package not found [-5] failed\nspend time for pkgcmd is [57]ms")
         assertFalse(result.success)
