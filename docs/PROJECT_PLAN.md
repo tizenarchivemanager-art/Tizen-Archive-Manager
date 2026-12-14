@@ -403,3 +403,14 @@ This section consolidates every actionable finding and improvement proposal from
 - **DONE – Root cause identified:** After moving to Gradle 9.7.0, the build resolves `org.jetbrains.kotlin:kotlin-reflect:2.4.0` for the Kotlin Gradle plugin classpath. The dependency-verification file contained entries for Kotlin Reflect 1.6.10 and 2.4.10, but not 2.4.0. Both the JAR and POM were therefore rejected as missing trusted checksums; this is a verification-metadata gap, not a failed artifact signature or evidence of tampering.
 - **DONE – Narrow fix:** Added SHA-256 checksums for `kotlin-reflect-2.4.0.jar` and its POM. Values were cross-checked against JetBrains' Kotlin verification metadata and an independent published verification-metadata file. No dependency verification was disabled.
 - **Next:** Confirm the exact checksums in CI and run all checks, instrumentation tests, reproducible build, and debug APK build on the new head. If further missing dependencies appear, add only independently verified checksums.
+
+
+### PR #25 final CI and scope reassessment – 2026-12-15
+
+- **DONE – Current-head CI:** Commit `11659d7a789e65b1621bb445602adf57a1999b39` passed the complete `check` workflow (run `49422605866`): unit tests, lint, aapt2 cross-check, localization validation, and Android instrumentation tests on API 35 and API 26.
+- **DONE – Reproducibility:** The same workflow's `reproducible` job passed; two clean builds produced identical outputs.
+- **DONE – Debug APK:** Build test APK workflow `49422605933` completed successfully, including APK upload.
+- **DONE – PR scope correction:** PR #25 title and description now identify staging reliability and bounded diagnostics as the scope. They explicitly state that Gear S3 Wi-Fi installation is not fixed and document the official SDB comparison.
+- **BLOCKED – Hardware installation:** Gear S3/Tizen 4.0.0.7 still rejects the tested valid WGT through both app and official SDB side-loading paths (`-27`); mount installation separately reports `-24`. Galaxy Wearable succeeds with the same package. The underlying installation-context difference is not established.
+- **Decision:** Keep PR #25 open and unmerged. Automated validation is complete; do not expand retries or alter signature validation. Review remaining code-quality items separately before deciding whether to merge the staging/diagnostics improvements.
+- **Next:** Perform a focused review of the current PR diff for correctness and security, especially staging directory creation/fallback, output redaction, and cleanup behavior. Then address only concrete defects and update this plan.
