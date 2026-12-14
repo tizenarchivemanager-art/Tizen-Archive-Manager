@@ -26,7 +26,7 @@ public class PkgcmdOutput {
         if (raw.length < MAX_RAW_OUTPUT_CHARS) {
             val remaining = MAX_RAW_OUTPUT_CHARS - raw.length
             raw.append(line.take(remaining.coerceAtLeast(0)))
-            if (raw.length < MAX_RAW_OUTPUT_CHARS) raw.append('\\n') else truncated = line.length + 1 > remaining
+            if (raw.length < MAX_RAW_OUTPUT_CHARS) raw.append('\n') else truncated = line.length + 1 > remaining
         } else {
             truncated = true
         }
@@ -43,7 +43,7 @@ public class PkgcmdOutput {
     }
 
     public fun result(): PkgcmdResult {
-        val diagnostic = raw.toString().trimEnd() + if (truncated) "\\n[output truncated]" else ""
+        val diagnostic = raw.toString().trimEnd() + if (truncated) "\n[output truncated]" else ""
         return when {
             failed -> PkgcmdResult(false, code, message, diagnostic)
             endOk -> PkgcmdResult(true, rawOutput = diagnostic)
