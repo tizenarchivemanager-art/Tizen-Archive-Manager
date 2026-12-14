@@ -212,3 +212,19 @@ Before an independent public release, verify that:
 - **TODO:** Identify exact Tizen Archive package IDs/versions for Camera Controller and CatchThemAll.
 - **TODO:** Compare archive verdict and recommended install method with the actual Wi-Fi command and full raw `pkgcmd` output from the user's run.
 - **TODO:** Use one archive package explicitly marked `Installable` with Tizen API 4.0 or lower as a control test on the Gear S3 (Tizen 4.0.0.7). Record package name, version and result. This distinguishes a general Wi-Fi installer issue from per-package incompatibility or signature restrictions.
+
+
+### the 2048 for Gear – Wi-Fi error -27 (2026-12-14)
+
+- **User test:** The latest APK reports `Side loading error [-27]` when installing **the 2048 for Gear** over Wi-Fi. The same app was installable through Galaxy Wearable before this test. This confirms a difference between the two delivery/install paths; it does not yet identify the failing validation.
+- **Package identity candidate:** A public Gear package inventory lists the app as WGT package ID `ijPdW1mWYH`, version `2.9.0`, with app ID `ijPdW1mWYH.gear2048`. Source: https://gist.github.com/avipars/bf4ebf3efa1bcceb77025b8b9159a6df. Treat this as a candidate identity, not yet as a verified match to the exact WGT downloaded by the user or to a Tizen Archive record.
+- **Meaning of `-w`:** In the current command `pkgcmd -i -t wgt -p <path> -w`, `-w` is the package manager's store/mount-install mode used by Tizen Archive for packages with a Galaxy Store signature. It is not a Wi-Fi option. Tizen Archive distinguishes this from ordinary `sdb install`, which can return `-27` for a store-signed package even when the `pkgcmd -w` method is supported.
+- **Important distinction:** The user's message is specifically `Side loading error [-27]` from the app's `pkgcmd -w` route, not the documented `sdb install` error. Therefore the archive's general note about `sdb install` returning -27 does not explain this failure. The app already invokes `pkgcmd -w` first and only retries without `-w` for `-24`.
+- **No code change yet:** Do not add a fallback for `-27` without the exact package metadata and raw package-manager output. Retrying ordinary install may simply hit the certificate restriction that `-w` is intended to address.
+
+### Next validation for the 2048 package
+
+- **IN PROGRESS:** Match package ID `ijPdW1mWYH` / version `2.9.0` against the exact Tizen Archive WGT record and verify the downloaded file's SHA-256, API version, profile, author/distributor signatures and analyzer verdict.
+- **TODO:** Capture the complete raw output from the watch for the failed `pkgcmd -w` attempt, including any `error message:` and `processing result` lines. The user-facing summary alone is insufficient.
+- **TODO:** Compare the same exact WGT through Galaxy Wearable and Wi-Fi, confirming that the file hash is identical. This isolates delivery route from package-file differences.
+- **TODO:** Run a control installation over Wi-Fi using a different WGT marked `Installable` by Tizen Archive and targeting Tizen API 4.0 or lower. This determines whether the failure is specific to this package or affects the current Wi-Fi installer generally.
