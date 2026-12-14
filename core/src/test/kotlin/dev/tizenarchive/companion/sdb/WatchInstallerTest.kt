@@ -123,14 +123,14 @@ class WatchInstallerTest {
     @Test
     fun `no usable directory is reported before anything is uploaded`() {
         val service = FakeService().also { it.unusableDirs += listOf(WatchInstaller.DEFAULT_DIR, WatchInstaller.LEGACY_DIR) }
-        assertThrows(java.io.IOException::class.java) { WatchInstaller(service).install(packageFile(), PackageType.WGT) }
+        assertThrows(InstallPreparationException::class.java) { WatchInstaller(service).install(packageFile(), PackageType.WGT) }
         assertTrue(service.steps.none { it.startsWith("push ") || it.startsWith("pkgcmd") })
     }
 
     @Test
     fun `a custom directory has no fallback`() {
         val service = FakeService().also { it.unusableDirs += "/tmp/custom" }
-        assertThrows(java.io.IOException::class.java) { WatchInstaller(service, "/tmp/custom").install(packageFile(), PackageType.WGT) }
+        assertThrows(InstallPreparationException::class.java) { WatchInstaller(service, "/tmp/custom").install(packageFile(), PackageType.WGT) }
         assertTrue(service.steps.none { it.contains(WatchInstaller.LEGACY_DIR) })
     }
 
