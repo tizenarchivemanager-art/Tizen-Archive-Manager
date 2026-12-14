@@ -121,7 +121,7 @@ class WatchInstallerTest {
     @Test
     fun `side loading error retries standard installation and succeeds`() {
         val service = FakeService().also {
-            it.answers["-w 2>&1"] = "key[error] val[-27] error message: :Side loading error\\nkey[end] val[fail]\\nprocessing result : Undefined Error [-27] failed"
+            it.answers["-w 2>&1"] = "key[error] val[-27] error message: :Side loading error\nkey[end] val[fail]\nprocessing result : Undefined Error [-27] failed"
             it.answers[" 2>&1"] = ok
         }
         val result = WatchInstaller(service).install(packageFile(), PackageType.WGT)
@@ -136,8 +136,8 @@ class WatchInstallerTest {
     @Test
     fun `side loading and standard install failures retain both reasons`() {
         val service = FakeService().also {
-            it.answers["-w 2>&1"] = "key[error] val[-27] error message: :Side loading error\\nkey[end] val[fail]\\nprocessing result : Undefined Error [-27] failed"
-            it.answers[" 2>&1"] = "key[error] val[-12] error message: :Non trusted certificate is used\\nkey[end] val[fail]\\nprocessing result : Check certificate error [-12] failed"
+            it.answers["-w 2>&1"] = "key[error] val[-27] error message: :Side loading error\nkey[end] val[fail]\nprocessing result : Undefined Error [-27] failed"
+            it.answers[" 2>&1"] = "key[error] val[-12] error message: :Non trusted certificate is used\nkey[end] val[fail]\nprocessing result : Check certificate error [-12] failed"
         }
         val result = WatchInstaller(service).install(packageFile(), PackageType.WGT)
 
