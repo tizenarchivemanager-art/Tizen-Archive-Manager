@@ -340,3 +340,12 @@ This section consolidates every actionable finding and improvement proposal from
 - The external review was source-only and partly overlapped with earlier review work. It did not establish runtime correctness or the cause of the Gear S3 refusal.
 - Every TODO above requires a code/test/documentation change or an evidence-backed rejection before removal from this register.
 - PR #25 remains OPEN and unmerged. Do not merge until the source corrections are reviewed, required CI is green, and the controlled Gear S3 test provides a defensible result. A successful hardware install is not guaranteed by passing CI.
+
+### Audit follow-up implementation – 2026-12-14
+
+- **DONE – Staging exception classification:** Added public `InstallPreparationException` for the no-writable-staging-directory condition. `WifiWatchGateway.install()` catches it before the generic `IOException` handler and returns a package refusal with no package-manager code, instead of incorrectly reporting the watch as unreachable. The exception is public because the core and app are separate Gradle modules.
+- **DONE – Regression coverage:** Updated the no-usable-directory and custom-directory tests to assert the dedicated exception. The gateway conversion is implemented directly in the install block; a dedicated gateway-level test remains desirable if the existing test setup can instantiate the Android gateway without disproportionate scaffolding.
+- **DONE – Narrow path redaction:** Replaced the broad absolute-path regex with exact matching of a filename directly under the configured, default, or legacy staging directory. This avoids corrupting Tizen URLs and ordinary slash-separated text while still hiding staged package paths.
+- **DONE – Redaction regression test added:** Verifies that a staged WGT path is hidden while `http://tizen.org/category/wearable_clock` and ordinary text `a/b` remain intact.
+- **IN PROGRESS – Validation:** These changes are committed to the PR #25 branch. The workflow-run lookup returned no runs for the latest API-created commits at the time of this update; this is not a passing CI result. Recheck Actions after GitHub has registered the commits, and run the complete checks before treating the changes as verified.
+- **TODO – Remaining audit register:** Staging context capture, realistic directory-behavior tests, structured error provenance, missing-status retry policy, diagnostic UI separation, progress-line buffer optimization, broader test strengthening, documentation consistency, and localization remain open as listed above.
