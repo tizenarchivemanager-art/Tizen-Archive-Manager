@@ -87,6 +87,7 @@ class WatchInstallerTest {
                     "[ -d /opt/usr/apps/tmp ] && [ -w /opt/usr/apps/tmp ] && rm -f $remote 2>&1 && echo __TAM_WATCH_INSTALL_DIR_READY__",
                 "push $remote",
                 "chmod 644 $remote 2>&1 && echo __TAM_WATCH_PACKAGE_READY__",
+                "ls -ld /opt/usr/apps/tmp; ls -l $remote",
                 "pkgcmd -i -t wgt -p $remote -w 2>&1",
                 "rm -f $remote",
             ),
@@ -190,6 +191,7 @@ class WatchInstallerTest {
         assertTrue(message.contains("Non trusted certificate is used"))
         assertTrue(message.contains("Mount pkgcmd output:"))
         assertTrue(message.contains("Standard pkgcmd output:"))
+        assertTrue(message.contains("Staging context:"))
         assertTrue(message.contains("processing result : Undefined Error [-27] failed"))
         assertTrue(message.contains("processing result : Check certificate error [-12] failed"))
         assertTrue(message.contains("<watch-path>"))
