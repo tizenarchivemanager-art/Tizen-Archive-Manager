@@ -397,3 +397,9 @@ This section consolidates every actionable finding and improvement proposal from
 - **DONE – Minimal correction:** Changed the wrapper to Gradle 9.7.0 and updated `distributionSha256Sum` to the official Gradle checksum. No plugin versions or application source were changed.
 - **Validation required:** The previous CI failure occurred during plugin marker resolution, before Gradle could report a runtime compatibility error. The wrapper mismatch was an independently verified compatibility defect, but it is not yet proven to be the cause of the repository-resolution failure.
 - **Next:** Run the full PR workflows on the new head. If plugin resolution still fails, inspect repository/network resolution separately; do not change Kotlin or AGP versions without a specific failure.
+
+### Dependency-verification correction – 2026-12-15
+
+- **DONE – Root cause identified:** After moving to Gradle 9.7.0, the build resolves `org.jetbrains.kotlin:kotlin-reflect:2.4.0` for the Kotlin Gradle plugin classpath. The dependency-verification file contained entries for Kotlin Reflect 1.6.10 and 2.4.10, but not 2.4.0. Both the JAR and POM were therefore rejected as missing trusted checksums; this is a verification-metadata gap, not a failed artifact signature or evidence of tampering.
+- **DONE – Narrow fix:** Added SHA-256 checksums for `kotlin-reflect-2.4.0.jar` and its POM. Values were cross-checked against JetBrains' Kotlin verification metadata and an independent published verification-metadata file. No dependency verification was disabled.
+- **Next:** Confirm the exact checksums in CI and run all checks, instrumentation tests, reproducible build, and debug APK build on the new head. If further missing dependencies appear, add only independently verified checksums.
