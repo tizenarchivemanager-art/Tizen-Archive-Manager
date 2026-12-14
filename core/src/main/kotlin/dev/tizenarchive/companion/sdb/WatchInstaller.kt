@@ -51,16 +51,35 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
     /** Sends [file], installs it and removes the copy from the watch whatever the outcome. */
     public fun install(file: File, type: PackageType, progress: (InstallProgress) -> Unit = {}): PkgcmdResult {
         val remote = "$remoteDir/${digestPrefix(file)}.${type.extension}"
-        // A copy left behind by an install that was cancelled or cut off cannot be removed from the phone's side: do it now
-        service.shell("mkdir -p $remoteDir; rm -f $remoteDir/$HEX16.${PackageType.WGT.extension} $remoteDir/$HEX16.${PackageType.TPK.extension}")
         try {
+            // The store/mount installer expects its staging file in the app package staging area, not the SDK share directory.
+            // Keep the directory traversable and the package readable without making either world-writable.
+            val prepared = service.shell(
+                "mkdir -p $remoteDir 2>&1 && chmod 755 $remoteDir 2>&1 && " +
+                    "rm -f $remoteDir/$HEX16.${PackageType.WGT.extension} $remoteDir/$HEX16.${PackageType.TPK.extension} 2>&1 && " +
+                    "echo $DIRECTORY_READY_MARKER"
+            )
+            if (DIRECTORY_READY_MARKER !in prepared) throw IOException("Could not prepare the watch install directory")
+
             val total = file.length()
             file.inputStream().use { input -> service.push(remote, input) { progress(InstallProgress.Uploading(it, total)) } }
-            val mounted = runInstall("pkgcmd -i -t ${type.pkgcmdName} -p $remote -w 2>&1", progress)
-            if (mounted.success || mounted.code != IMAGE_ERROR) return mounted
+            val ready = service.shell("chmod 644 $remote 2>&1 && echo $PACKAGE_READY_MARKER")
+            if (PACKAGE_READY_MARKER !in ready) throw IOException("Could not prepare the uploaded package")
 
-            // Some Tizen versions cannot mount packages with -w. Retry once using the normal unpacking path.
-            return runInstall("pkgcmd -i -t ${type.pkgcmdName} -p $remote 2>&1", progress)
+            val mounted = runInstall("pkgcmd -i -t ${type.pkgcmdName} -p $remote -w 2>&1", progress)
+            if (mounted.success || mounted.code !in RETRYABLE_INSTALL_ERRORS) return mounted
+
+            // A side-loading refusal can be specific to the mount path. Try the normal package-manager path once;
+            // it still enforces the watch's regular package-signature checks and never removes an installed package.
+            val standard = runInstall("pkgcmd -i -t ${type.pkgcmdName} -p $remote 2>&1", progress)
+            if (standard.success || mounted.code != SIDE_LOADING_ERROR) return standard
+
+            return PkgcmdResult(
+                false,
+                standard.code ?: mounted.code,
+                "Mount install failed: ${mounted.message ?: "error ${mounted.code}"}; " +
+                    "standard install failed: ${standard.message ?: "error ${standard.code}"}",
+            )
         } finally {
             try {
                 service.shell("rm -f $remote")
@@ -224,9 +243,14 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
     }
 
     public companion object {
-        public const val DEFAULT_DIR: String = "/home/owner/share/tmp/sdk_tools"
+        public const val DEFAULT_DIR: String = "/opt/usr/apps/tmp"
         /** pkgcmd's "Image error": -w could not mount the package; normal installation may still work. */
         private const val IMAGE_ERROR = -24
+        /** pkgcmd's side-loading refusal; try the regular package-manager path once. */
+        private const val SIDE_LOADING_ERROR = -27
+        private val RETRYABLE_INSTALL_ERRORS = setOf(IMAGE_ERROR, SIDE_LOADING_ERROR)
+        private const val DIRECTORY_READY_MARKER = "__TAM_WATCH_INSTALL_DIR_READY__"
+        private const val PACKAGE_READY_MARKER = "__TAM_WATCH_PACKAGE_READY__"
         private val HEX16 = "[0-9a-f]".repeat(16)
         private val PACKAGE_ID = Regex("[A-Za-z0-9._][A-Za-z0-9._-]{0,127}")
         private val LIST_LINE = Regex("pkg_type \\[(\\w+)]\\s+pkgid \\[([^\\]]+)]\\s+name \\[(.*)]\\s+version \\[([^\\]]*)]")
