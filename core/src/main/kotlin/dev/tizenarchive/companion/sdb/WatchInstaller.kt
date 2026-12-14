@@ -52,12 +52,11 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
     public fun install(file: File, type: PackageType, progress: (InstallProgress) -> Unit = {}): PkgcmdResult {
         val remote = "$remoteDir/${digestPrefix(file)}.${type.extension}"
         try {
-            // The store/mount installer expects its staging file in the app package staging area, not the SDK share directory.
+            // Stage in Tizen's app-package temporary area, which is used by current mount-install tooling.
             // Keep the directory traversable and the package readable without making either world-writable.
             val prepared = service.shell(
                 "mkdir -p $remoteDir 2>&1 && chmod 755 $remoteDir 2>&1 && " +
-                    "rm -f $remoteDir/$HEX16.${PackageType.WGT.extension} $remoteDir/$HEX16.${PackageType.TPK.extension} 2>&1 && " +
-                    "echo $DIRECTORY_READY_MARKER"
+                    "rm -f $remote 2>&1 && echo $DIRECTORY_READY_MARKER"
             )
             if (DIRECTORY_READY_MARKER !in prepared) throw IOException("Could not prepare the watch install directory")
 
