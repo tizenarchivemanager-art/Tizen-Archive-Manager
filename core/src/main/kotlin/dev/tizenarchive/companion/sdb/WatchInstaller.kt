@@ -45,6 +45,10 @@ public class WatchPackage(
  */
 public class InstallPreparationException(message: String) : IOException(message)
 
+private fun PkgcmdResult.copyWithContext(context: String): PkgcmdResult = PkgcmdResult(
+    success, code, message, listOfNotNull(rawOutput, "[staging-context]", context).joinToString("\\n")
+)
+
 public class WatchInstaller(private val service: SdbService, private val remoteDir: String = DEFAULT_DIR) {
     init {
         require(isSafeRemotePath(remoteDir)) { "Unsupported remote directory" }
@@ -62,11 +66,13 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
             file.inputStream().use { input -> service.push(remote, input) { progress(InstallProgress.Uploading(it, total)) } }
             val ready = service.shell("chmod 644 $remote 2>&1 && echo $PACKAGE_READY_MARKER")
             if (PACKAGE_READY_MARKER !in ready) throw IOException("Could not prepare the uploaded package")
+            // Read-only context is captured before pkgcmd and before the staged file is removed.
+            val stagingContext = readStagingContext(remote.substringBeforeLast('/'), remote)
 
             val mounted = runInstall("pkgcmd -i -t ${type.pkgcmdName} -p $remote -w 2>&1", progress)
             val retryable = mounted.code?.let(RETRYABLE_INSTALL_ERRORS::contains) == true
             if (mounted.success) return mounted
-            if (!retryable) return withDiagnostics(mounted, "Mount install")
+            if (!retryable) return withDiagnostics(mounted.copyWithContext(stagingContext), "Mount install")
 
             // Try the regular package-manager path once after a mount-install refusal; signature checks remain enforced.
             val standard = runInstall("pkgcmd -i -t ${type.pkgcmdName} -p $remote 2>&1", progress)
@@ -80,6 +86,8 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
                 append("\nStandard install failed: ${standard.message ?: "error ${standard.code}"}")
                 if (standardOutput.isNotBlank()) append("\nStandard pkgcmd output:\n").append(standardOutput)
             }
+            val context = diagnosticOutput(stagingContext)
+            if (context.isNotBlank()) details.append("\\nStaging context:\\n").append(context)
             return PkgcmdResult(
                 false,
                 standard.code ?: mounted.code,
