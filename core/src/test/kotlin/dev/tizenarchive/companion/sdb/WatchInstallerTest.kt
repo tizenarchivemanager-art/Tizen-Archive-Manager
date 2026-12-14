@@ -18,6 +18,7 @@ class WatchInstallerTest {
         override val banner = "device::SM-R800::0"
         val steps = mutableListOf<String>()
         val answers = mutableMapOf<String, String>()
+        val unusableDirs = mutableSetOf<String>()
         var failOn: String? = null
         var pushed: ByteArray? = null
 
@@ -26,7 +27,7 @@ class WatchInstallerTest {
             if (failOn != null && command.startsWith(failOn!!)) throw SdbException(SdbError.DISCONNECTED, "gone")
             val out = answers.entries.firstOrNull { command.contains(it.key) }?.value
                 ?: when {
-                    "__TAM_WATCH_INSTALL_DIR_READY__" in command -> "__TAM_WATCH_INSTALL_DIR_READY__"
+                    "__TAM_WATCH_INSTALL_DIR_READY__" in command && unusableDirs.none { command.contains(it) } -> "__TAM_WATCH_INSTALL_DIR_READY__"
                     "__TAM_WATCH_PACKAGE_READY__" in command -> "__TAM_WATCH_PACKAGE_READY__"
                     else -> ""
                 }
@@ -184,7 +185,7 @@ class WatchInstallerTest {
 
         assertFalse(result.success)
         assertEquals(-12, result.code)
-        val message = result.message
+        val message = requireNotNull(result.message)
         assertTrue(message.contains("Side loading error"))
         assertTrue(message.contains("Non trusted certificate is used"))
     }
