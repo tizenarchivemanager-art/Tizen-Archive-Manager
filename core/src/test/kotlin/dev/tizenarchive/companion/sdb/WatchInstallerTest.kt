@@ -181,6 +181,7 @@ class WatchInstallerTest {
         val service = FakeService().also {
             it.answers["-w 2>&1"] = "path is /opt/usr/apps/tmp/package.wgt\nkey[error] val[-27] error message: :Side loading error\nkey[end] val[fail]\nprocessing result : Undefined Error [-27] failed"
             it.answers[" 2>&1"] = "path is /opt/usr/apps/tmp/package.wgt\nkey[error] val[-12] error message: :Non trusted certificate is used\nkey[end] val[fail]\nprocessing result : Check certificate error [-12] failed"
+            it.answers["ls -ld"] = "drwxr-xr-x owner users 4096 .\n-rw-r--r-- owner users 5000 package.wgt"
         }
         val result = WatchInstaller(service).install(packageFile(), PackageType.WGT)
 
@@ -195,6 +196,9 @@ class WatchInstallerTest {
         assertTrue(message.contains("processing result : Undefined Error [-27] failed"))
         assertTrue(message.contains("processing result : Check certificate error [-12] failed"))
         assertTrue(message.contains("<watch-path>"))
+        assertTrue(message.contains("Staging context:"))
+        assertTrue(message.contains("drwxr-xr-x"))
+        assertTrue(message.contains("-rw-r--r--"))
         assertFalse(message.contains("/opt/usr/apps/tmp/package.wgt"))
     }
 
