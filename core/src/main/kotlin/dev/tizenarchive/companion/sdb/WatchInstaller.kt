@@ -128,9 +128,13 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
         return PkgcmdResult(result.success, result.code, message, result.rawOutput)
     }
 
-    private fun diagnosticOutput(raw: String?): String = raw.orEmpty()
-        .replace(REMOTE_PATH, "<watch-path>")
-        .take(MAX_DIAGNOSTIC_CHARS)
+    private fun diagnosticOutput(raw: String?): String {
+        val remoteDirs = listOf(remoteDir, DEFAULT_DIR, LEGACY_DIR).distinct()
+        val sanitized = remoteDirs.fold(raw.orEmpty()) { output, directory ->
+            output.replace(Regex("${Regex.escape(directory)}/[A-Za-z0-9._-]+"), "<watch-path>")
+        }
+        return sanitized.take(MAX_DIAGNOSTIC_CHARS)
+    }
 
     /** Every package the watch lists, system ones included: the output does not tell them apart. */
     public fun list(): List<WatchPackage> =
@@ -290,7 +294,6 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
         private const val DIRECTORY_READY_MARKER = "__TAM_WATCH_INSTALL_DIR_READY__"
         private const val PACKAGE_READY_MARKER = "__TAM_WATCH_PACKAGE_READY__"
         private const val MAX_DIAGNOSTIC_CHARS = 16 * 1024
-        private val REMOTE_PATH = Regex("/(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+")
         private val HEX16 = "[0-9a-f]".repeat(16)
         private val PACKAGE_ID = Regex("[A-Za-z0-9._][A-Za-z0-9._-]{0,127}")
         private val LIST_LINE = Regex("pkg_type \\[(\\w+)]\\s+pkgid \\[([^\\]]+)]\\s+name \\[(.*)]\\s+version \\[([^\\]]*)]")
