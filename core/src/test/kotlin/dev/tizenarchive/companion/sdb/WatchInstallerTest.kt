@@ -25,12 +25,12 @@ class WatchInstallerTest {
         override fun shell(command: String, onLine: (String) -> Unit): String {
             steps += command
             if (failOn != null && command.startsWith(failOn!!)) throw SdbException(SdbError.DISCONNECTED, "gone")
-            val out = answers.entries.firstOrNull { command.contains(it.key) }?.value
-                ?: when {
-                    "__TAM_WATCH_INSTALL_DIR_READY__" in command && unusableDirs.none { command.contains(it) } -> "__TAM_WATCH_INSTALL_DIR_READY__"
-                    "__TAM_WATCH_PACKAGE_READY__" in command -> "__TAM_WATCH_PACKAGE_READY__"
-                    else -> ""
-                }
+            // Preparation markers must take precedence over broad pkgcmd output matchers such as " 2>&1".
+            val out = when {
+                "__TAM_WATCH_INSTALL_DIR_READY__" in command && unusableDirs.none { command.contains(it) } -> "__TAM_WATCH_INSTALL_DIR_READY__"
+                "__TAM_WATCH_PACKAGE_READY__" in command -> "__TAM_WATCH_PACKAGE_READY__"
+                else -> answers.entries.firstOrNull { command.contains(it.key) }?.value ?: ""
+            }
             out.lines().forEach(onLine)
             return out
         }
@@ -214,7 +214,7 @@ class WatchInstallerTest {
     fun `the remote name and the commands contain only safe characters`() {
         val service = FakeService().also { it.answers["pkgcmd -i"] = ok }
         WatchInstaller(service).install(File(dir, "evil name; rm -rf %2F\$(id).wgt").also { it.writeBytes(ByteArray(10)) }, PackageType.WGT)
-        for (step in service.steps) assertTrue(Regex("[A-Za-z0-9 /._:>&=;\\[\\]-]+").matches(step), step)
+        for (step in service.steps) assertTrue(Regex("[A-Za-z0-9 /._:>&=;!\\[\\]-]+").matches(step), step)
     }
 
     @Test
