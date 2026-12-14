@@ -24,7 +24,12 @@ class WatchInstallerTest {
         override fun shell(command: String, onLine: (String) -> Unit): String {
             steps += command
             if (failOn != null && command.startsWith(failOn!!)) throw SdbException(SdbError.DISCONNECTED, "gone")
-            val out = answers.entries.firstOrNull { command.contains(it.key) }?.value ?: ""
+            val out = answers.entries.firstOrNull { command.contains(it.key) }?.value
+                ?: when {
+                    "__TAM_WATCH_INSTALL_DIR_READY__" in command -> "__TAM_WATCH_INSTALL_DIR_READY__"
+                    "__TAM_WATCH_PACKAGE_READY__" in command -> "__TAM_WATCH_PACKAGE_READY__"
+                    else -> ""
+                }
             out.lines().forEach(onLine)
             return out
         }
@@ -74,11 +79,12 @@ class WatchInstallerTest {
         val result = WatchInstaller(service).install(file, PackageType.WGT) { events += it }
 
         assertTrue(result.success)
-        val remote = "/home/owner/share/tmp/sdk_tools/${sha.take(16)}.wgt"
+        val remote = "/opt/usr/apps/tmp/${sha.take(16)}.wgt"
         assertEquals(
             listOf(
-                "mkdir -p /home/owner/share/tmp/sdk_tools; rm -f /home/owner/share/tmp/sdk_tools/${"[0-9a-f]".repeat(16)}.wgt /home/owner/share/tmp/sdk_tools/${"[0-9a-f]".repeat(16)}.tpk",
+                "mkdir -p /opt/usr/apps/tmp 2>&1 && chmod 755 /opt/usr/apps/tmp 2>&1 && rm -f /opt/usr/apps/tmp/${"[0-9a-f]".repeat(16)}.wgt /opt/usr/apps/tmp/${"[0-9a-f]".repeat(16)}.tpk 2>&1 && echo __TAM_WATCH_INSTALL_DIR_READY__",
                 "push $remote",
+                "chmod 644 $remote 2>&1 && echo __TAM_WATCH_PACKAGE_READY__",
                 "pkgcmd -i -t wgt -p $remote -w 2>&1",
                 "rm -f $remote",
             ),
@@ -110,6 +116,35 @@ class WatchInstallerTest {
         assertTrue(service.steps.any { it.startsWith("pkgcmd -i -t wgt -p ") && it.endsWith(" -w 2>&1") })
         assertTrue(service.steps.any { it.startsWith("pkgcmd -i -t wgt -p ") && !it.contains(" -w ") && it.endsWith(" 2>&1") })
         assertTrue(service.steps.last().startsWith("rm -f "))
+    }
+
+    @Test
+    fun `side loading error retries standard installation and succeeds`() {
+        val service = FakeService().also {
+            it.answers["-w 2>&1"] = "key[error] val[-27] error message: :Side loading error\\nkey[end] val[fail]\\nprocessing result : Undefined Error [-27] failed"
+            it.answers[" 2>&1"] = ok
+        }
+        val result = WatchInstaller(service).install(packageFile(), PackageType.WGT)
+
+        assertTrue(result.success)
+        assertEquals(2, service.steps.count { it.startsWith("pkgcmd -i ") })
+        assertTrue(service.steps.any { it.startsWith("pkgcmd -i -t wgt -p ") && it.endsWith(" -w 2>&1") })
+        assertTrue(service.steps.any { it.startsWith("pkgcmd -i -t wgt -p ") && !it.contains(" -w ") && it.endsWith(" 2>&1") })
+        assertTrue(service.steps.last().startsWith("rm -f "))
+    }
+
+    @Test
+    fun `side loading and standard install failures retain both reasons`() {
+        val service = FakeService().also {
+            it.answers["-w 2>&1"] = "key[error] val[-27] error message: :Side loading error\\nkey[end] val[fail]\\nprocessing result : Undefined Error [-27] failed"
+            it.answers[" 2>&1"] = "key[error] val[-12] error message: :Non trusted certificate is used\\nkey[end] val[fail]\\nprocessing result : Check certificate error [-12] failed"
+        }
+        val result = WatchInstaller(service).install(packageFile(), PackageType.WGT)
+
+        assertFalse(result.success)
+        assertEquals(-12, result.code)
+        assertTrue(result.message!!.contains("Side loading error"))
+        assertTrue(result.message!!.contains("Non trusted certificate is used"))
     }
 
     @Test
