@@ -390,3 +390,10 @@ This section consolidates every actionable finding and improvement proposal from
 - **Decision:** Do not add retries or weaken/alter package signature validation. Retain bounded diagnostics and safe staging behavior as independently useful reliability improvements, but do not describe PR #25 as fixing Gear S3 Wi-Fi installation.
 - **CI update for commit `48a06311841cac3ab1ffba61c35775e1fac5618f`:** The `check` workflow failed before compilation/tests because Gradle could not resolve plugin marker `org.jetbrains.kotlin.jvm:2.4.21` from Google, Maven Central, or the Gradle Plugin Portal. Localization self-test and scan passed. The reproducible job was skipped. The separate debug APK workflow was still running when inspected; its result must be checked before distributing an APK.
 - **Next:** Diagnose the plugin-resolution failure without changing the Kotlin plugin version speculatively; then rerun the complete CI on the latest PR head. Keep PR #25 open and unmerged pending CI and scope review.
+
+### Build-tool compatibility correction – 2026-12-15
+
+- **DONE – Compatibility review:** The project pins Kotlin Gradle Plugin 2.4.21 and Android Gradle Plugin 9.5.0 while the Gradle Wrapper was set to 9.8.2. JetBrains documents Kotlin Gradle Plugin 2.4.21 support through Gradle 9.7.0; Android Gradle Plugin 9.5.0 requires Gradle 9.6.0 or newer. The supported intersection is therefore Gradle 9.6.x–9.7.0.
+- **DONE – Minimal correction:** Changed the wrapper to Gradle 9.7.0 and updated `distributionSha256Sum` to the official Gradle checksum. No plugin versions or application source were changed.
+- **Validation required:** The previous CI failure occurred during plugin marker resolution, before Gradle could report a runtime compatibility error. The wrapper mismatch was an independently verified compatibility defect, but it is not yet proven to be the cause of the repository-resolution failure.
+- **Next:** Run the full PR workflows on the new head. If plugin resolution still fails, inspect repository/network resolution separately; do not change Kotlin or AGP versions without a specific failure.
