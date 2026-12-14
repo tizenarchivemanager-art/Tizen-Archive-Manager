@@ -17,10 +17,13 @@ class PkgcmdOutputTest {
     @Test
     fun `a successful install reports growing percentages and ok`() {
         val text = """
-            path is /opt/usr/apps/tmp/package.wgt
-            key[error] val[-24]
-            key[end] val[fail]
-            processing result : Image error [-24] failed
+            path is /home/owner/share/tmp/sdk_tools/spike-install.wgt
+            __return_cb req_id[1] pkg_type[wgt] pkgid[55V5m8QGTw] key[start] val[install]
+            __return_cb req_id[1] pkg_type[wgt] pkgid[55V5m8QGTw] key[install_percent] val[11]
+            __return_cb req_id[1] pkg_type[wgt] pkgid[55V5m8QGTw] key[install_percent] val[55]
+            __return_cb req_id[1] pkg_type[wgt] pkgid[55V5m8QGTw] key[install_percent] val[100]
+            __return_cb req_id[1] pkg_type[wgt] pkgid[55V5m8QGTw] key[end] val[ok]
+            spend time for pkgcmd is [4514]ms
         """.trimIndent()
         val (result, percents) = parse(text)
         assertTrue(result.success)
@@ -92,7 +95,12 @@ class PkgcmdOutputTest {
 
     @Test
     fun `raw package manager output is retained for diagnostics`() {
-        val text = """\n            path is /opt/usr/apps/tmp/package.wgt\n            key[error] val[-24]\n            key[end] val[fail]\n            processing result : Image error [-24] failed\n        """.trimIndent()
+        val text = """
+            path is /opt/usr/apps/tmp/package.wgt
+            key[error] val[-24]
+            key[end] val[fail]
+            processing result : Image error [-24] failed
+        """.trimIndent()
         val (result, _) = parse(text)
         assertEquals(text, result.rawOutput)
     }
