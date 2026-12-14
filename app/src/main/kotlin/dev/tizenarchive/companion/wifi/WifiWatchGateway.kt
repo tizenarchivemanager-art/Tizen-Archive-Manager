@@ -9,6 +9,7 @@ import dev.tizenarchive.companion.capture.CaptureResult
 import dev.tizenarchive.companion.capture.Delivery
 import dev.tizenarchive.companion.capture.DeliveryCapture
 import dev.tizenarchive.companion.catalog.VersionCompare
+import dev.tizenarchive.companion.sdb.InstallPreparationException
 import dev.tizenarchive.companion.sdb.InstallProgress
 import dev.tizenarchive.companion.sdb.PackageType
 import dev.tizenarchive.companion.sdb.SdbError
@@ -52,7 +53,11 @@ internal class WifiWatchGateway(
             val there = installer.installedVersion(skipIfInstalled.id)
             if (there != null && VersionCompare.compare(there, wanted) >= 0) return@withWatch WatchOutcome.AlreadyInstalled(there)
         }
-        val result = installer.install(file, type, progress)
+        val result = try {
+            installer.install(file, type, progress)
+        } catch (e: InstallPreparationException) {
+            return@withWatch WatchOutcome.Refused(null, e.message)
+        }
         if (result.success) WatchOutcome.Installed else WatchOutcome.Refused(result.code, result.message)
     }
 
