@@ -82,7 +82,7 @@ class WatchInstallerTest {
         val remote = "/opt/usr/apps/tmp/${sha.take(16)}.wgt"
         assertEquals(
             listOf(
-                "mkdir -p /opt/usr/apps/tmp 2>&1 && chmod 755 /opt/usr/apps/tmp 2>&1 && rm -f /opt/usr/apps/tmp/${"[0-9a-f]".repeat(16)}.wgt /opt/usr/apps/tmp/${"[0-9a-f]".repeat(16)}.tpk 2>&1 && echo __TAM_WATCH_INSTALL_DIR_READY__",
+                "mkdir -p /opt/usr/apps/tmp 2>&1 && chmod 755 /opt/usr/apps/tmp 2>&1 && rm -f $remote 2>&1 && echo __TAM_WATCH_INSTALL_DIR_READY__",
                 "push $remote",
                 "chmod 644 $remote 2>&1 && echo __TAM_WATCH_PACKAGE_READY__",
                 "pkgcmd -i -t wgt -p $remote -w 2>&1",
