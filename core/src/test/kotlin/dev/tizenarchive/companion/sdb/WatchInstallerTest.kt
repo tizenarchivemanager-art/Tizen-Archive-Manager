@@ -178,8 +178,8 @@ class WatchInstallerTest {
     @Test
     fun `side loading and standard install failures retain both reasons`() {
         val service = FakeService().also {
-            it.answers["-w 2>&1"] = "key[error] val[-27] error message: :Side loading error\nkey[end] val[fail]\nprocessing result : Undefined Error [-27] failed"
-            it.answers[" 2>&1"] = "key[error] val[-12] error message: :Non trusted certificate is used\nkey[end] val[fail]\nprocessing result : Check certificate error [-12] failed"
+            it.answers["-w 2>&1"] = "path is /opt/usr/apps/tmp/package.wgt\nkey[error] val[-27] error message: :Side loading error\nkey[end] val[fail]\nprocessing result : Undefined Error [-27] failed"
+            it.answers[" 2>&1"] = "path is /opt/usr/apps/tmp/package.wgt\nkey[error] val[-12] error message: :Non trusted certificate is used\nkey[end] val[fail]\nprocessing result : Check certificate error [-12] failed"
         }
         val result = WatchInstaller(service).install(packageFile(), PackageType.WGT)
 
@@ -188,6 +188,12 @@ class WatchInstallerTest {
         val message = requireNotNull(result.message)
         assertTrue(message.contains("Side loading error"))
         assertTrue(message.contains("Non trusted certificate is used"))
+        assertTrue(message.contains("Mount pkgcmd output:"))
+        assertTrue(message.contains("Standard pkgcmd output:"))
+        assertTrue(message.contains("processing result : Undefined Error [-27] failed"))
+        assertTrue(message.contains("processing result : Check certificate error [-12] failed"))
+        assertTrue(message.contains("<watch-path>"))
+        assertFalse(message.contains("/opt/usr/apps/tmp/package.wgt"))
     }
 
     @Test
