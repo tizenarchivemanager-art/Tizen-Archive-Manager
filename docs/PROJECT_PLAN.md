@@ -303,3 +303,40 @@ Before an independent public release, verify that:
 - **Cross-check:** Tizen Archive's Dado record recommends `pkgcmd -i -t wgt -p <path> -w` and lists the public Galaxy Store signature as Installable. It records SHA-256 `a800ccd413a6c25b9de6e4f6a7b64bab354aae456a0d49cf9f629717b65cb759`. The user's raw output does not include a local-file hash, so identity with that exact archive artifact remains to be verified.
 - **Do not:** Add more retries, weaken signature checks, modify certificates/signatures, or automatically uninstall packages. The ordinary -27 retry is not a viable substitute for the store/mount path for this package.
 - **Next:** Verify the downloaded WGT SHA-256 against the archive digest; then compare the exact Gear S3 staging path and invocation with a known-good, independently documented Gear S3 workflow before changing implementation. Keep PR #25 open and unmerged until a valid control installation succeeds over Wi-Fi.
+
+### External source audit – follow-up register (2026-12-14)
+
+This section consolidates every actionable finding and improvement proposal from the independent source-only audit. Items remain tracked here until explicitly completed or rejected with a reason. The audit did not build the project, run tests, inspect a live Gear S3, or establish the root cause of the installation refusal.
+
+#### High priority – correctness and diagnostics
+
+- **TODO – Classify local staging failures correctly:** `WatchInstaller.prepareDirectory()` currently throws a general `IOException`. `WifiWatchGateway.withWatch()` maps general `IOException` to `SdbError.UNREACHABLE`, so a watch-side staging/preparation failure may be reported as a disconnected watch. Introduce a dedicated preparation exception and convert it to `WatchOutcome.Refused(null, ...)` before the generic I/O handler. Add a gateway regression test. Keep genuine socket/network I/O mapped to unreachable.
+- **TODO – Correct remote-path redaction:** Current `REMOTE_PATH` regex is broad and may corrupt non-path text, including URI-like strings and ordinary slash-separated tokens. Replace it with narrow matching for known remote staging paths or redact only exact configured/custom remote paths. Preserve package-manager messages and Tizen URLs. Add tests for staging paths, custom paths, `http://tizen.org/...`, and ordinary text such as `a/b`.
+- **TODO – Capture bounded staging context before cleanup:** Add read-only diagnostics for the selected staging directory and staged package immediately before install/cleanup: actual chosen directory, directory existence/permissions, package file existence/size/permissions, and only the minimum required ownership/access information. Bound output and avoid collecting phone paths, usernames, device identifiers, or unrelated system details. Do not change permissions of existing directories.
+- **TODO – Test fallback staging path with realistic filesystem behavior:** Existing tests should verify that shell preparation commands and directory selection behave correctly, not merely assert command substrings. Use a focused fake service or temporary-directory abstraction where feasible. Preserve the rule that custom paths do not silently fall back.
+- **TODO – Preserve error provenance:** Review `standard.code ?: mounted.code`; the top-level result currently prefers the standard attempt code even when both attempts fail. Keep the final code/message clearly associated with the final attempt while retaining both attempt codes and outputs in structured diagnostics. Do not collapse distinct error causes.
+
+#### Medium priority – robustness and usability
+
+- **TODO – Handle missing parsed package-manager status deliberately:** Evaluate whether a mount attempt that emits usage/error text but no parsed `key[error]` should permit the one normal-install attempt. Define exact eligible output conditions first; do not retry arbitrary transport failures or unknown outcomes.
+- **TODO – Reduce diagnostic UI payload:** The current diagnostic payload can reach 16 KiB per attempt and the combined message can approach 32 KiB. Consider a concise primary error plus a separate expandable/copyable diagnostic-details field. Keep output bounded and preserve useful raw lines.
+- **TODO – Avoid wasting diagnostic buffer on progress lines:** Consider excluding repetitive `install_percent` lines from the raw-output budget while retaining start/error/end/result lines and the truncation marker.
+- **TODO – Strengthen tests:** Replace brittle substring-only assertions where practical; cover command execution, directory fallback, custom-directory behavior, cleanup, both retry outcomes, nullable error codes, redaction edge cases, and staging diagnostics.
+- **TODO – Review plan/documentation consistency:** Keep this plan, README, architecture documentation, and PR description aligned with the actual staging paths, retry rules, CI state, and hardware-test evidence. Clearly distinguish source review, automated CI, APK build, emulator tests, and physical Gear S3 tests.
+- **TODO – Localize new user-visible diagnostics:** Route any new UI labels/help text through Android string resources. Do not add hard-coded user-facing English copy to Kotlin UI code.
+
+#### Investigation proposals – Gear S3 / Tizen 4.0.0.7
+
+- **IN PROGRESS – Compare with official SDB tooling:** Install the exact same WGT on the Gear S3 using the official Samsung/Tizen `sdb install` workflow from a computer, recording the exact command and complete output. This is a diagnostic comparison only; do not treat it as an alternative app feature or security bypass.
+- **TODO – Verify package identity:** Calculate SHA-256 of the locally downloaded Dado WGT and compare it with the Tizen Archive digest `a800ccd413a6c25b9de6e4f6a7b64bab354aae456a0d49cf9f629717b65cb759` before comparing results across tools.
+- **TODO – Inspect staging state safely:** If the official tooling comparison does not isolate the cause, capture read-only `id`, `ls -ld` for the selected staging directory, `ls -l` for the staged WGT, and `pkgcmd` usage/help if supported. Keep output minimal and anonymized.
+- **TODO – Verify Tizen 4 staging assumptions:** Confirm whether `/opt/usr/apps/tmp` and the fallback `/home/owner/share/tmp/sdk_tools` are valid/readable for the actual Gear S3 Tizen 4.0.0.7 install context. Do not infer support from Tizen 2.x/3.x forum posts or newer-device fixtures.
+- **TODO – Compare execution context:** Determine, where safely observable, whether Galaxy Wearable/Gear S PlugIn uses a privileged install context unavailable to SDB shell. Treat this as a hypothesis until evidence supports it.
+- **Decision – Retry policy remains fixed:** Keep one normal `pkgcmd -i` retry only for the currently defined retryable codes. Do not add retry cascades, automatic uninstall/downgrade, certificate injection, signature modification, package rewriting, or any security-policy bypass.
+- **Decision – No remembered per-device mode suppression yet:** Do not persist a rule to skip `-w` on a device until the Tizen 4 behavior is verified and the effect on store-signed packages is understood.
+
+#### Audit limitations and verification gates
+
+- The external review was source-only and partly overlapped with earlier review work. It did not establish runtime correctness or the cause of the Gear S3 refusal.
+- Every TODO above requires a code/test/documentation change or an evidence-backed rejection before removal from this register.
+- PR #25 remains OPEN and unmerged. Do not merge until the source corrections are reviewed, required CI is green, and the controlled Gear S3 test provides a defensible result. A successful hardware install is not guaranteed by passing CI.
