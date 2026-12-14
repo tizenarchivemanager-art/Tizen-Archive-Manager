@@ -359,3 +359,12 @@ This section consolidates every actionable finding and improvement proposal from
 - **IN PROGRESS – CI reproducibility retry:** On the earlier PR merge commit, the main `check` job passed, including unit tests, lint, localization check, and API 26/35 instrumentation tests. The reproducible build job failed while Gradle resolved `org.jetbrains.kotlin.jvm:2.4.21`; the plugin version is published, so the log does not establish a bad version declaration and may reflect repository/network resolution. The failed job was re-run; it is still running at the last check. Build test APK #35 passed on that earlier commit.
 - **TODO – Revalidate latest branch head:** The above run checked out merge commit `01b764f0d4989896c676264b23732e4343bd3fd1`, whose PR head was `abd2ec0fab21b81d06b490e0b178a6ce51c9580d`. It predates the subsequent staging-diagnostics commits. CI must run and pass on the current PR head before the implementation is treated as verified.
 - **TODO – Error provenance:** The result still reports `standard.code ?: mounted.code`. Keep both attempt codes in structured diagnostics and define which code the UI should treat as the primary refusal.
+
+### PR #25 validation update – 2026-12-15
+
+- **DONE – Latest automated validation:** PR #25 head `50f50a2f6c617228f4fa529464b1941e5cc2d524` has a successful `check` job (run `49412462660`, job `152095134103`). Unit tests, lint, aapt2 cross-check, localization validation, and Android instrumentation tests on API 35 and API 26 all completed successfully.
+- **DONE – Reproducible build:** The same run's `reproducible` job (job `152103148596`) passed, including two clean release builds with identical outputs.
+- **DONE – Test APK build:** Build test APK run `49412462861` completed successfully.
+- **Status:** Automated validation is green for the current PR head. This does not validate installation on physical Tizen hardware.
+- **BLOCKED – Gear S3 Wi-Fi installation:** Existing physical-device results still show `-24` for mount installation and `-27` for standard side-loading on valid packages. The TransGear `-12` result is a separate expired-signature refusal. No evidence currently establishes a code-only fix.
+- **Next:** Verify the local Dado WGT SHA-256 against the recorded archive digest, then compare installation of that exact file using official Samsung/Tizen `sdb install` on the Gear S3. Keep PR #25 open and unmerged until the comparison is recorded and reviewed.
