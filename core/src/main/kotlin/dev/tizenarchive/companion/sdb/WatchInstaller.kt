@@ -43,7 +43,7 @@ public class WatchPackage(
  * packages; watches that cannot mount the package in that mode get the normal install as a fallback.
  * Shell commands are built only from constants and values checked here, never from text inside a package.
  */
-internal class InstallPreparationException(message: String) : IOException(message)
+public class InstallPreparationException(message: String) : IOException(message)
 
 public class WatchInstaller(private val service: SdbService, private val remoteDir: String = DEFAULT_DIR) {
     init {
