@@ -255,3 +255,13 @@ Before an independent public release, verify that:
 - **Tests added/updated:** Staging fallback, no writable staging directory, custom-directory behavior, retained diagnostics after `-24`, and the revised staging command are covered by unit tests.
 - **Validation status:** Source changes are committed to the PR #25 branch. GitHub Actions and real Gear S3 validation are still required; no hardware fix is claimed.
 - **Next:** Run all PR checks, build a debug APK, then test `the 2048 for Gear`, CatchThemAll and a package explicitly marked `Installable` for Tizen API 4.0 or lower on the Gear S3. Capture complete raw `pkgcmd` output if an installation still fails.
+
+
+### Gear S3 Wi-Fi hardware retest – 2026-12-14
+
+- **User test on the PR #25 debug APK:** The watch displayed the SDB trust/authorization request during the Wi-Fi connection, and the user could approve it. This is positive evidence that first-time Wi-Fi key authorization is now reaching the watch and can be completed; it is separate from the subsequent package-manager result.
+- **the 2048 for Gear:** Both install modes were refused: mount install returned `Image error` and the standard-install retry returned `Side loading error [-27]`. The retry therefore executes as intended but does not resolve this package's refusal. Do not add further retries or bypass package-manager checks based on this result alone.
+- **TransGear:** Mount install returned `Image error`; standard install returned `Certificate in signature was expired . : <-6> -12`. This directly identifies an expired certificate as the reason for the final certificate-validation refusal. It matches the existing archive record for TransGear 1.1.0, whose distributor certificate validity ended on 2016-05-19 and whose analyzer verdict is `Not verified` due to its unknown CA.
+- **Interpretation:** Wi-Fi connection/key authorization and package installation are separate stages. The successful on-watch trust prompt indicates progress in the connection/authorization stage. The remaining errors are package-manager/signature outcomes, not evidence that Wi-Fi transport itself is unavailable.
+- **Status:** Wi-Fi trust authorization prompt observed and accepted: **DONE for this test**. the 2048 for Gear Wi-Fi installation: **BLOCKED / unresolved package refusal (-27)**. TransGear: **BLOCKED by expired distributor certificate (-12; detail -6)**. PR #25 remains open; no successful Wi-Fi package installation has yet been confirmed from these two tests.
+- **Next:** Obtain the complete raw `pkgcmd` output for both attempts and identify an archive package explicitly marked `Installable` for Tizen API 4.0 or lower as a control. Do not alter or replace package signatures/certificates and do not weaken watch security.
