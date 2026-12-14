@@ -265,3 +265,20 @@ Before an independent public release, verify that:
 - **Interpretation:** Wi-Fi connection/key authorization and package installation are separate stages. The successful on-watch trust prompt indicates progress in the connection/authorization stage. The remaining errors are package-manager/signature outcomes, not evidence that Wi-Fi transport itself is unavailable.
 - **Status:** Wi-Fi trust authorization prompt observed and accepted: **DONE for this test**. the 2048 for Gear Wi-Fi installation: **BLOCKED / unresolved package refusal (-27)**. TransGear: **BLOCKED by expired distributor certificate (-12; detail -6)**. PR #25 remains open; no successful Wi-Fi package installation has yet been confirmed from these two tests.
 - **Next:** Obtain the complete raw `pkgcmd` output for both attempts and identify an archive package explicitly marked `Installable` for Tizen API 4.0 or lower as a control. Do not alter or replace package signatures/certificates and do not weaken watch security.
+
+
+### Dado 1.0.0 control test – Gear S3 (2026-12-14)
+
+- **Control package:** Dado 1.0.0, WGT, package ID `YKqMrA6DuB`, listed by Tizen Archive as **Installable** and targeting Tizen API 4.0 or lower.
+- **Galaxy Wearable / Gear S PlugIn:** Installation and uninstallation both work; the app itself runs successfully on the Gear S3. This confirms the control WGT is usable on the test watch through the established Samsung delivery route.
+- **Wi-Fi / PR #25 APK:** Installation fails with `Mount install failed: Image error; standard install failed: Side loading error -27`. Both install modes are attempted and the standard fallback does not resolve the refusal.
+- **Assessment:** This controlled result shows that the Wi-Fi failure is not limited to the earlier packages' individual compatibility or expired-signature issues. The same control package works through Galaxy Wearable but fails through the Wi-Fi installer. This points to a difference in the Wi-Fi `pkgcmd` installation path or its execution context, but does not yet identify the precise cause. Obtain full raw output from both `pkgcmd` commands before changing the implementation.
+- **Do not:** Add more retries, suppress package-manager validation, or modify package signatures/certificates. Keep the existing single fallback.
+- **Status:** Galaxy Wearable install/uninstall and app runtime for Dado: **DONE**. Wi-Fi installation of the control package: **BLOCKED (-27)**. PR #25 does not yet fix Wi-Fi WGT installation.
+- **Next:** Capture complete raw `pkgcmd` output for the mount and standard attempts, including `key[error]`, `error message:` and `processing result`. Compare the commands and execution context with the successful Galaxy Wearable path where technically observable.
+
+### PR #25 CI status after commit 9025d842 (2026-12-14)
+
+- **check:** SUCCESS.
+- **Build test APK:** FAILURE during Gradle plugin resolution. The runner could not resolve `org.jetbrains.kotlin.jvm:org.jetbrains.kotlin.jvm.gradle.plugin:2.4.21` from the configured plugin repositories; the build did not reach Kotlin compilation or APK packaging.
+- **Assessment:** This is a dependency-resolution failure, not evidence of a source compilation error. The debug APK workflow is nevertheless not green for this commit and must complete successfully before another hardware build is distributed.
