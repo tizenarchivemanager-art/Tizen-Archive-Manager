@@ -198,3 +198,14 @@ Before an independent public release, verify that:
 - **IN PROGRESS:** Identify the exact Tizen Archive package detail records for Camera Controller and CatchThemAll. Names alone have not yet produced a verified exact record; do not infer package IDs or metadata.
 - **DONE:** TransGear exact archive record identified: `YVmWNadn2z`, version 1.1.0, WGT, Tizen API 2.2, Not verified due to unknown distributor CA. The archive shows the distributor certificate as GEAR2 DEVELOPER Public CA Class, validity 2014-05-20 to 2016-05-19.
 - **TODO:** Obtain full raw `pkgcmd` output for the CatchThemAll `-27` and TransGear `-12` attempts, preserving all lines rather than only the summary status.
+
+
+### Wi-Fi WGT side-loading remediation (2026-12-14)
+
+- **Finding:** The installer previously staged packages in `/home/owner/share/tmp/sdk_tools`, the Tizen SDK share directory. A current independent Tizen mount-install implementation stages packages in `/opt/usr/apps/tmp`, sets directory/file permissions, and then invokes `pkgcmd -w`. This is a useful implementation comparison, not proof by itself that the old path caused the Gear S3 failures.
+- **Change under review:** The Wi-Fi installer now stages packages in `/opt/usr/apps/tmp`, uses directory mode 755 and file mode 644, and removes only the current package's stale copy (not other staged WGT/TPK files).
+- **Change under review:** When `pkgcmd -w` returns `-27` (Side loading error), the installer makes one non-destructive retry using ordinary `pkgcmd -i`. This can succeed where the mount-install route is refused but the regular package validation accepts the package. If both attempts fail, both reasons are retained in the result. The existing `-24` fallback remains; certificate error `-12` and compatibility refusal `-4` do not trigger retries.
+- **Safety:** No automatic uninstall, downgrade, signature modification, certificate injection, or package-content rewrite is performed. The fallback never removes an installed package.
+- **Tests added:** Verify the new staging path and permissions, the `-27` standard-install retry, and preservation of both failure reasons. CI must pass before merging.
+- **Status:** **IN PROGRESS** — source and regression tests are prepared in PR for review. A real Gear S3 test is still required; do not mark the Wi-Fi installation issue resolved until the user confirms a successful install with the new APK.
+- **Next:** Build from the PR, test the exact `the 2048 for Gear` WGT over Wi-Fi, then test CatchThemAll and one archive package marked `Installable`. Capture the final error if the retry still fails.
