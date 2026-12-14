@@ -282,3 +282,13 @@ Before an independent public release, verify that:
 - **check:** SUCCESS.
 - **Build test APK:** FAILURE during Gradle plugin resolution. The runner could not resolve `org.jetbrains.kotlin.jvm:org.jetbrains.kotlin.jvm.gradle.plugin:2.4.21` from the configured plugin repositories; the build did not reach Kotlin compilation or APK packaging.
 - **Assessment:** This is a dependency-resolution failure, not evidence of a source compilation error. The debug APK workflow is nevertheless not green for this commit and must complete successfully before another hardware build is distributed.
+
+### Raw pkgcmd diagnostics and comparison with original Tizen Archive – 2026-12-14
+
+- **New user comparison:** The same Wi-Fi installation route in the original Tizen Archive app reports `Image error [-24]`. The current Tizen Archive Manager reports `Mount install failed: Image error; standard install failed: Side loading error [-27]`.
+- **Interpretation:** These results are not necessarily contradictory. The current app first runs `pkgcmd -i ... -w` (the mount path), then performs one ordinary `pkgcmd -i` fallback after a retryable failure. The original app's visible `-24` may represent only its mount attempt; the current app's final `-27` is from its second, ordinary install attempt. The mount failure may therefore be the same underlying `-24` in both apps. The exact mount error code still needs confirmation from raw output.
+- **Diagnostics implementation:** `PkgcmdOutput` now retains up to 16 KiB of the watch's raw package-manager output. Failed mount and standard attempts are included separately in the Wi-Fi installation refusal shown by the app, preserving `key[error]`, `error message:` and `processing result` lines. Absolute watch paths are redacted before display; output is bounded to avoid unbounded UI messages.
+- **Retry policy unchanged:** One standard install attempt remains the only fallback after `-24` or `-27`. No further retries or package/signature/security modifications were introduced.
+- **Regression tests:** Added coverage for raw output retention, visibility of both attempt outputs, and redaction of absolute watch paths.
+- **Status:** **IN PROGRESS** — diagnostic capture is implemented on PR #25; automated checks and a new Gear S3 test are still required.
+- **Next:** Verify all PR checks on the latest commit, build a fresh debug APK, and retry the exact same Dado WGT in Tizen Archive Manager. Share the complete refusal text from the app, including both `pkgcmd output` sections. If the original app's `-24` was from the same Dado file, record that package SHA-256 too so both results are tied to the identical artifact.
