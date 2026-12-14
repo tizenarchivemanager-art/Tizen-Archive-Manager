@@ -184,7 +184,7 @@ Before an independent public release, verify that:
 - Do not classify `Undefined Error [-27]` as a generic "side loading error" without the exact package record and raw `pkgcmd` output.
 - Tizen Archive package pages explicitly document that some Galaxy Store-signed packages install through `pkgcmd -w` even though `sdb install` returns `-27`. For example, the archive's Video Player 2.3.0 page says "Store signature: installs via pkgcmd -w (sdb install returns -27)" and marks that package Installable.
 - This shows that code `-27` is command-path-dependent in at least some Tizen install flows. It does not prove that the user's CatchThemAll `pkgcmd -w` failure has the same cause.
-- The current app already uses `pkgcmd -w` first. The exact CatchThemAll archive page, verdict, signing metadata and full watch output are required before diagnosing its failure. Do not add a retry or alter install mode based only on the numeric code.
+- The current app uses `pkgcmd -w` first. PR #25 adds one ordinary `pkgcmd -i` fallback specifically for `-27`; this is a controlled alternative path, not a conclusion that every `-27` has the same cause. The exact CatchThemAll archive page, verdict, signing metadata and full watch output are still required to confirm the result.
 - Archive guidance: a package should be described as installable only when its analyzer verdict says Installable; "Not verified" means the install result cannot be predicted. The archive stores packages unchanged with their original signatures.
 
 ### Wi-Fi authorization clarification (2026-12-13)
