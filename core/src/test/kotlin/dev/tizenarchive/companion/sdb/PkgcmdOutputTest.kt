@@ -94,6 +94,13 @@ class PkgcmdOutputTest {
     }
 
     @Test
+    fun `raw package manager output is retained for diagnostics`() {
+        val text = """\n            path is /opt/usr/apps/tmp/package.wgt\n            key[error] val[-24]\n            key[end] val[fail]\n            processing result : Image error [-24] failed\n        """.trimIndent()
+        val (result, _) = parse(text)
+        assertEquals(text, result.rawOutput)
+    }
+
+    @Test
     fun `percentages are limited to 0 to 100`() {
         val output = PkgcmdOutput()
         assertEquals(100, output.feed("key[install_percent] val[250]"))
