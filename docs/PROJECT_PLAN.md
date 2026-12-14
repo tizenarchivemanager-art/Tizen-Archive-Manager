@@ -349,3 +349,5 @@ This section consolidates every actionable finding and improvement proposal from
 - **DONE – Redaction regression test added:** Verifies that a staged WGT path is hidden while `http://tizen.org/category/wearable_clock` and ordinary text `a/b` remain intact.
 - **IN PROGRESS – Validation:** These changes are committed to the PR #25 branch. The workflow-run lookup returned no runs for the latest API-created commits at the time of this update; this is not a passing CI result. Recheck Actions after GitHub has registered the commits, and run the complete checks before treating the changes as verified.
 - **TODO – Remaining audit register:** Staging context capture, realistic directory-behavior tests, structured error provenance, missing-status retry policy, diagnostic UI separation, progress-line buffer optimization, broader test strengthening, documentation consistency, and localization remain open as listed above.
+
+- **CI update:** Latest branch head `abd2ec0fab21b81d06b490e0b178a6ce51c9580d` has PR workflow runs `check` #138 (run ID `49409542251`) and `Build test APK` #35 (run ID `49409542270`) queued. Neither is verified green yet.
