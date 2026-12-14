@@ -198,3 +198,17 @@ Before an independent public release, verify that:
 - **IN PROGRESS:** Identify the exact Tizen Archive package detail records for Camera Controller and CatchThemAll. Names alone have not yet produced a verified exact record; do not infer package IDs or metadata.
 - **DONE:** TransGear exact archive record identified: `YVmWNadn2z`, version 1.1.0, WGT, Tizen API 2.2, Not verified due to unknown distributor CA. The archive shows the distributor certificate as GEAR2 DEVELOPER Public CA Class, validity 2014-05-20 to 2016-05-19.
 - **TODO:** Obtain full raw `pkgcmd` output for the CatchThemAll `-27` and TransGear `-12` attempts, preserving all lines rather than only the summary status.
+
+### Cross-check against the archive's install-method documentation
+
+- Tizen Archive documents that a package with a public Galaxy Store signature may be installable through `pkgcmd -w` even when the ordinary `sdb install` command returns `-27`. Its package pages explicitly distinguish these install methods.
+- This is important context for CatchThemAll's observed `Undefined Error [-27]`, but it is not yet a confirmed explanation: the archive's note refers to `sdb install`, while Tizen Archive Manager's Wi-Fi installer already invokes `pkgcmd -i ... -w` first. Verify the exact raw output and archive verdict for CatchThemAll before changing the fallback.
+- The archive analyzer's `Installable` verdict describes its package/signature assessment and recommended install command; it must not be interpreted as proof that every listed Tizen watch API level supports the package.
+- TransGear's archive verdict is `Not verified` due to the unknown distributor CA, consistent with the user's `-12` certificate refusal.
+- Exact archive records for Camera Controller and CatchThemAll have not yet been positively identified by title. Do not infer their API or signature metadata from similarly named packages.
+
+### Next validation
+
+- **TODO:** Identify exact Tizen Archive package IDs/versions for Camera Controller and CatchThemAll.
+- **TODO:** Compare archive verdict and recommended install method with the actual Wi-Fi command and full raw `pkgcmd` output from the user's run.
+- **TODO:** Use one archive package explicitly marked `Installable` with Tizen API 4.0 or lower as a control test on the Gear S3 (Tizen 4.0.0.7). Record package name, version and result. This distinguishes a general Wi-Fi installer issue from per-package incompatibility or signature restrictions.
