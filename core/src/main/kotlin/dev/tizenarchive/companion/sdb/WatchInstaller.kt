@@ -74,15 +74,15 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
             val standardOutput = diagnosticOutput(standard.rawOutput)
             val details = buildString {
                 append("Mount install failed: ${mounted.message ?: "error ${mounted.code}"}")
-                if (mountOutput.isNotBlank()) append("\\nMount pkgcmd output:\\n").append(mountOutput)
-                append("\\nStandard install failed: ${standard.message ?: "error ${standard.code}"}")
-                if (standardOutput.isNotBlank()) append("\\nStandard pkgcmd output:\\n").append(standardOutput)
+                if (mountOutput.isNotBlank()) append("\nMount pkgcmd output:\n").append(mountOutput)
+                append("\nStandard install failed: ${standard.message ?: "error ${standard.code}"}")
+                if (standardOutput.isNotBlank()) append("\nStandard pkgcmd output:\n").append(standardOutput)
             }
             return PkgcmdResult(
                 false,
                 standard.code ?: mounted.code,
                 details,
-                listOfNotNull(mounted.rawOutput, standard.rawOutput).joinToString("\\n--- standard install ---\\n").take(MAX_DIAGNOSTIC_CHARS),
+                listOfNotNull(mounted.rawOutput, standard.rawOutput).joinToString("\n--- standard install ---\n").take(MAX_DIAGNOSTIC_CHARS),
             )
         } finally {
             staged?.let {
@@ -122,7 +122,7 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
     private fun withDiagnostics(result: PkgcmdResult, label: String): PkgcmdResult {
         val raw = diagnosticOutput(result.rawOutput)
         val message = if (raw.isBlank()) result.message else
-            listOfNotNull(result.message, "$label pkgcmd output:\\n$raw").joinToString("\\n")
+            listOfNotNull(result.message, "$label pkgcmd output:\n$raw").joinToString("\n")
         return PkgcmdResult(result.success, result.code, message, result.rawOutput)
     }
 
