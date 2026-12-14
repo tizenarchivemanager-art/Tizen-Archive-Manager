@@ -43,6 +43,8 @@ public class WatchPackage(
  * packages; watches that cannot mount the package in that mode get the normal install as a fallback.
  * Shell commands are built only from constants and values checked here, never from text inside a package.
  */
+internal class InstallPreparationException(message: String) : IOException(message)
+
 public class WatchInstaller(private val service: SdbService, private val remoteDir: String = DEFAULT_DIR) {
     init {
         require(isSafeRemotePath(remoteDir)) { "Unsupported remote directory" }
@@ -107,7 +109,7 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
             )
             if (DIRECTORY_READY_MARKER in prepared) return dir
         }
-        throw IOException("Could not prepare a writable install directory on the watch")
+        throw InstallPreparationException("Could not prepare a writable install directory on the watch")
     }
     private fun runInstall(command: String, progress: (InstallProgress) -> Unit): PkgcmdResult {
         progress(InstallProgress.Installing(null))
