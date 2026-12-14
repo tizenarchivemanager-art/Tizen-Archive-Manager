@@ -82,7 +82,8 @@ class WatchInstallerTest {
         val remote = "/opt/usr/apps/tmp/${sha.take(16)}.wgt"
         assertEquals(
             listOf(
-                "mkdir -p /opt/usr/apps/tmp 2>&1 && chmod 755 /opt/usr/apps/tmp 2>&1 && rm -f $remote 2>&1 && echo __TAM_WATCH_INSTALL_DIR_READY__",
+                "if [ ! -d /opt/usr/apps/tmp ]; then mkdir -p /opt/usr/apps/tmp 2>&1 && chmod 755 /opt/usr/apps/tmp 2>&1; fi; " +
+                    "[ -d /opt/usr/apps/tmp ] && [ -w /opt/usr/apps/tmp ] && rm -f $remote 2>&1 && echo __TAM_WATCH_INSTALL_DIR_READY__",
                 "push $remote",
                 "chmod 644 $remote 2>&1 && echo __TAM_WATCH_PACKAGE_READY__",
                 "pkgcmd -i -t wgt -p $remote -w 2>&1",
@@ -104,6 +105,46 @@ class WatchInstallerTest {
         assertTrue(service.steps.any { it.startsWith("pkgcmd -i -t tpk -p ") && it.endsWith(".tpk -w 2>&1") })
     }
 
+    @Test
+    fun `an unusable default directory falls back to the SDK staging directory`() {
+        val service = FakeService().also {
+            it.answers["pkgcmd -i"] = ok
+            it.unusableDirs += WatchInstaller.DEFAULT_DIR
+        }
+        val result = WatchInstaller(service).install(packageFile(), PackageType.WGT)
+        assertTrue(result.success)
+        val legacy = WatchInstaller.LEGACY_DIR
+        assertTrue(service.steps.any { it.startsWith("push $legacy/") })
+        assertTrue(service.steps.any { it.startsWith("pkgcmd -i -t wgt -p $legacy/") })
+        assertTrue(service.steps.last().startsWith("rm -f $legacy/"))
+    }
+
+    @Test
+    fun `no usable directory is reported before anything is uploaded`() {
+        val service = FakeService().also { it.unusableDirs += listOf(WatchInstaller.DEFAULT_DIR, WatchInstaller.LEGACY_DIR) }
+        assertThrows(java.io.IOException::class.java) { WatchInstaller(service).install(packageFile(), PackageType.WGT) }
+        assertTrue(service.steps.none { it.startsWith("push ") || it.startsWith("pkgcmd") })
+    }
+
+    @Test
+    fun `a custom directory has no fallback`() {
+        val service = FakeService().also { it.unusableDirs += "/tmp/custom" }
+        assertThrows(java.io.IOException::class.java) { WatchInstaller(service, "/tmp/custom").install(packageFile(), PackageType.WGT) }
+        assertTrue(service.steps.none { it.contains(WatchInstaller.LEGACY_DIR) })
+    }
+
+    @Test
+    fun `image error followed by a different refusal keeps both reasons`() {
+        val service = FakeService().also {
+            it.answers["-w 2>&1"] = "key[error] val[-24]\\nkey[end] val[fail]\\nprocessing result : Image error [-24] failed"
+            it.answers[" 2>&1"] = "key[error] val[-12]\\nkey[end] val[fail]\\nprocessing result : Check certificate error [-12] failed"
+        }
+        val result = WatchInstaller(service).install(packageFile(), PackageType.WGT)
+        assertFalse(result.success)
+        assertEquals(-12, result.code)
+        assertTrue(requireNotNull(result.message).contains("Image error"))
+        assertTrue(requireNotNull(result.message).contains("Check certificate error"))
+    }
     @Test
     fun `image error retries normal installation and succeeds`() {
         val service = FakeService().also {
@@ -149,7 +190,7 @@ class WatchInstallerTest {
     }
 
     @Test
-    fun `non image errors do not retry normal installation`() {
+    fun `non retryable errors do not retry normal installation`() {
         val service = FakeService().also {
             it.answers["pkgcmd -i"] = "key[error] val[-12]\nkey[end] val[fail]\nprocessing result : Check certificate error [-12] failed"
         }
