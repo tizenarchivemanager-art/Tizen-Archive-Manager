@@ -50,15 +50,11 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
 
     /** Sends [file], installs it and removes the copy from the watch whatever the outcome. */
     public fun install(file: File, type: PackageType, progress: (InstallProgress) -> Unit = {}): PkgcmdResult {
-        val remote = "$remoteDir/${digestPrefix(file)}.${type.extension}"
+        val name = "${digestPrefix(file)}.${type.extension}"
+        var staged: String? = null
         try {
-            // Stage in Tizen's app-package temporary area, which is used by current mount-install tooling.
-            // Keep the directory traversable and the package readable without making either world-writable.
-            val prepared = service.shell(
-                "mkdir -p $remoteDir 2>&1 && chmod 755 $remoteDir 2>&1 && " +
-                    "rm -f $remote 2>&1 && echo $DIRECTORY_READY_MARKER"
-            )
-            if (DIRECTORY_READY_MARKER !in prepared) throw IOException("Could not prepare the watch install directory")
+            val remote = "${prepareDirectory(name)}/$name"
+            staged = remote
 
             val total = file.length()
             file.inputStream().use { input -> service.push(remote, input) { progress(InstallProgress.Uploading(it, total)) } }
@@ -66,12 +62,12 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
             if (PACKAGE_READY_MARKER !in ready) throw IOException("Could not prepare the uploaded package")
 
             val mounted = runInstall("pkgcmd -i -t ${type.pkgcmdName} -p $remote -w 2>&1", progress)
-            if (mounted.success || mounted.code !in RETRYABLE_INSTALL_ERRORS) return mounted
+            val retryable = mounted.code?.let(RETRYABLE_INSTALL_ERRORS::contains) == true
+            if (mounted.success || !retryable) return mounted
 
-            // A side-loading refusal can be specific to the mount path. Try the normal package-manager path once;
-            // it still enforces the watch's regular package-signature checks and never removes an installed package.
+            // Try the regular package-manager path once after a mount-install refusal; signature checks remain enforced.
             val standard = runInstall("pkgcmd -i -t ${type.pkgcmdName} -p $remote 2>&1", progress)
-            if (standard.success || mounted.code != SIDE_LOADING_ERROR) return standard
+            if (standard.success) return standard
 
             return PkgcmdResult(
                 false,
@@ -80,13 +76,30 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
                     "standard install failed: ${standard.message ?: "error ${standard.code}"}",
             )
         } finally {
-            try {
-                service.shell("rm -f $remote")
-            } catch (_: SdbException) {
+            staged?.let {
+                try {
+                    service.shell("rm -f $it")
+                } catch (_: SdbException) {
+                }
             }
         }
     }
 
+    /**
+     * Selects a writable staging directory. Existing directory permissions are left untouched.
+     * The SDK staging directory is the compatibility fallback for Tizen 3/4 wearables.
+     */
+    private fun prepareDirectory(name: String): String {
+        val candidates = if (remoteDir == DEFAULT_DIR) listOf(DEFAULT_DIR, LEGACY_DIR) else listOf(remoteDir)
+        for (dir in candidates) {
+            val prepared = service.shell(
+                "if [ ! -d $dir ]; then mkdir -p $dir 2>&1 && chmod 755 $dir 2>&1; fi; " +
+                    "[ -d $dir ] && [ -w $dir ] && rm -f $dir/$name 2>&1 && echo $DIRECTORY_READY_MARKER"
+            )
+            if (DIRECTORY_READY_MARKER in prepared) return dir
+        }
+        throw IOException("Could not prepare a writable install directory on the watch")
+    }
     private fun runInstall(command: String, progress: (InstallProgress) -> Unit): PkgcmdResult {
         progress(InstallProgress.Installing(null))
         val output = PkgcmdOutput()
@@ -243,6 +256,9 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
 
     public companion object {
         public const val DEFAULT_DIR: String = "/opt/usr/apps/tmp"
+
+        /** Tizen SDK staging directory used by earlier Tizen 3/4 wearable tooling. */
+        internal const val LEGACY_DIR: String = "/home/owner/share/tmp/sdk_tools"
         /** pkgcmd's "Image error": -w could not mount the package; normal installation may still work. */
         private const val IMAGE_ERROR = -24
         /** pkgcmd's side-loading refusal; try the regular package-manager path once. */
