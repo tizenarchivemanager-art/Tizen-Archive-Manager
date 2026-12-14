@@ -45,10 +45,6 @@ public class WatchPackage(
  */
 public class InstallPreparationException(message: String) : IOException(message)
 
-private fun PkgcmdResult.copyWithContext(context: String): PkgcmdResult = PkgcmdResult(
-    success, code, message, listOfNotNull(rawOutput, "[staging-context]", context).joinToString("\\n")
-)
-
 public class WatchInstaller(private val service: SdbService, private val remoteDir: String = DEFAULT_DIR) {
     init {
         require(isSafeRemotePath(remoteDir)) { "Unsupported remote directory" }
@@ -72,7 +68,7 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
             val mounted = runInstall("pkgcmd -i -t ${type.pkgcmdName} -p $remote -w 2>&1", progress)
             val retryable = mounted.code?.let(RETRYABLE_INSTALL_ERRORS::contains) == true
             if (mounted.success) return mounted
-            if (!retryable) return withDiagnostics(mounted.copyWithContext(stagingContext), "Mount install")
+            if (!retryable) return withDiagnostics(mounted, "Mount install", stagingContext)
 
             // Try the regular package-manager path once after a mount-install refusal; signature checks remain enforced.
             val standard = runInstall("pkgcmd -i -t ${type.pkgcmdName} -p $remote 2>&1", progress)
@@ -85,9 +81,9 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
                 if (mountOutput.isNotBlank()) append("\nMount pkgcmd output:\n").append(mountOutput)
                 append("\nStandard install failed: ${standard.message ?: "error ${standard.code}"}")
                 if (standardOutput.isNotBlank()) append("\nStandard pkgcmd output:\n").append(standardOutput)
+                val context = diagnosticOutput(stagingContext)
+                if (context.isNotBlank()) append("\nStaging context:\n").append(context)
             }
-            val context = diagnosticOutput(stagingContext)
-            if (context.isNotBlank()) details.append("\\nStaging context:\\n").append(context)
             return PkgcmdResult(
                 false,
                 standard.code ?: mounted.code,
@@ -129,13 +125,22 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
     }
 
     /** Adds bounded package-manager output to the user-visible refusal without leaking remote absolute paths. */
-    private fun withDiagnostics(result: PkgcmdResult, label: String): PkgcmdResult {
+    private fun withDiagnostics(result: PkgcmdResult, label: String, stagingContext: String): PkgcmdResult {
         val raw = diagnosticOutput(result.rawOutput)
-        val message = if (raw.isBlank()) result.message else
-            listOfNotNull(result.message, "$label pkgcmd output:\n$raw").joinToString("\n")
+        val context = diagnosticOutput(stagingContext)
+        val message = buildString {
+            result.message?.let(::append)
+            if (raw.isNotBlank()) append(if (isNotEmpty()) "\n" else "").append("$label pkgcmd output:\n").append(raw)
+            if (context.isNotBlank()) append(if (isNotEmpty()) "\n" else "").append("Staging context:\n").append(context)
+        }.ifBlank { result.message }
         return PkgcmdResult(result.success, result.code, message, result.rawOutput)
     }
 
+    private fun readStagingContext(directory: String, packagePath: String): String = try {
+        service.shell("ls -ld $directory; ls -l $packagePath").take(MAX_STAGING_CONTEXT_CHARS)
+    } catch (_: SdbException) {
+        "Staging context unavailable"
+    }
     private fun diagnosticOutput(raw: String?): String {
         val remoteDirs = listOf(remoteDir, DEFAULT_DIR, LEGACY_DIR).distinct()
         val sanitized = remoteDirs.fold(raw.orEmpty()) { output, directory ->
@@ -302,6 +307,7 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
         private const val DIRECTORY_READY_MARKER = "__TAM_WATCH_INSTALL_DIR_READY__"
         private const val PACKAGE_READY_MARKER = "__TAM_WATCH_PACKAGE_READY__"
         private const val MAX_DIAGNOSTIC_CHARS = 16 * 1024
+        private const val MAX_STAGING_CONTEXT_CHARS = 2 * 1024
         private val HEX16 = "[0-9a-f]".repeat(16)
         private val PACKAGE_ID = Regex("[A-Za-z0-9._][A-Za-z0-9._-]{0,127}")
         private val LIST_LINE = Regex("pkg_type \\[(\\w+)]\\s+pkgid \\[([^\\]]+)]\\s+name \\[(.*)]\\s+version \\[([^\\]]*)]")
