@@ -197,6 +197,19 @@ class WatchInstallerTest {
     }
 
     @Test
+    fun `diagnostic redaction preserves URLs and ordinary slash separated text`() {
+        val service = FakeService().also {
+            it.answers["-w 2>&1"] = "path is /opt/usr/apps/tmp/package.wgt\\nURI http://tizen.org/category/wearable_clock\\ntext a/b\\nkey[error] val[-24]\\nkey[end] val[fail]"
+        }
+        val result = WatchInstaller(service).install(packageFile(), PackageType.WGT)
+        val message = requireNotNull(result.message)
+        assertTrue(message.contains("http://tizen.org/category/wearable_clock"))
+        assertTrue(message.contains("text a/b"))
+        assertTrue(message.contains("path is <watch-path>"))
+        assertFalse(message.contains("/opt/usr/apps/tmp/package.wgt"))
+    }
+
+    @Test
     fun `non retryable errors do not retry normal installation`() {
         val service = FakeService().also {
             it.answers["pkgcmd -i"] = "key[error] val[-12]\nkey[end] val[fail]\nprocessing result : Check certificate error [-12] failed"
