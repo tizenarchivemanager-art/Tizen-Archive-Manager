@@ -143,7 +143,7 @@ class WatchInstallerTest {
 
         assertFalse(result.success)
         assertEquals(-12, result.code)
-        val message = requireNotNull(result.message)
+        val message = result.message
         assertTrue(message.contains("Side loading error"))
         assertTrue(message.contains("Non trusted certificate is used"))
     }
