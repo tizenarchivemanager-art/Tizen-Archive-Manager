@@ -63,17 +63,26 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
 
             val mounted = runInstall("pkgcmd -i -t ${type.pkgcmdName} -p $remote -w 2>&1", progress)
             val retryable = mounted.code?.let(RETRYABLE_INSTALL_ERRORS::contains) == true
-            if (mounted.success || !retryable) return mounted
+            if (mounted.success) return mounted
+            if (!retryable) return withDiagnostics(mounted, "Mount install")
 
             // Try the regular package-manager path once after a mount-install refusal; signature checks remain enforced.
             val standard = runInstall("pkgcmd -i -t ${type.pkgcmdName} -p $remote 2>&1", progress)
             if (standard.success) return standard
 
+            val mountOutput = diagnosticOutput(mounted.rawOutput)
+            val standardOutput = diagnosticOutput(standard.rawOutput)
+            val details = buildString {
+                append("Mount install failed: ${mounted.message ?: "error ${mounted.code}"}")
+                if (mountOutput.isNotBlank()) append("\\nMount pkgcmd output:\\n").append(mountOutput)
+                append("\\nStandard install failed: ${standard.message ?: "error ${standard.code}"}")
+                if (standardOutput.isNotBlank()) append("\\nStandard pkgcmd output:\\n").append(standardOutput)
+            }
             return PkgcmdResult(
                 false,
                 standard.code ?: mounted.code,
-                "Mount install failed: ${mounted.message ?: "error ${mounted.code}"}; " +
-                    "standard install failed: ${standard.message ?: "error ${standard.code}"}",
+                details,
+                listOfNotNull(mounted.rawOutput, standard.rawOutput).joinToString("\\n--- standard install ---\\n").take(MAX_DIAGNOSTIC_CHARS),
             )
         } finally {
             staged?.let {
@@ -108,6 +117,18 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
         }
         return output.result()
     }
+
+    /** Adds bounded package-manager output to the user-visible refusal without leaking remote absolute paths. */
+    private fun withDiagnostics(result: PkgcmdResult, label: String): PkgcmdResult {
+        val raw = diagnosticOutput(result.rawOutput)
+        val message = if (raw.isBlank()) result.message else
+            listOfNotNull(result.message, "$label pkgcmd output:\\n$raw").joinToString("\\n")
+        return PkgcmdResult(result.success, result.code, message, result.rawOutput)
+    }
+
+    private fun diagnosticOutput(raw: String?): String = raw.orEmpty()
+        .replace(REMOTE_PATH, "<watch-path>")
+        .take(MAX_DIAGNOSTIC_CHARS)
 
     /** Every package the watch lists, system ones included: the output does not tell them apart. */
     public fun list(): List<WatchPackage> =
@@ -266,6 +287,8 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
         private val RETRYABLE_INSTALL_ERRORS = setOf(IMAGE_ERROR, SIDE_LOADING_ERROR)
         private const val DIRECTORY_READY_MARKER = "__TAM_WATCH_INSTALL_DIR_READY__"
         private const val PACKAGE_READY_MARKER = "__TAM_WATCH_PACKAGE_READY__"
+        private const val MAX_DIAGNOSTIC_CHARS = 16 * 1024
+        private val REMOTE_PATH = Regex("/(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+")
         private val HEX16 = "[0-9a-f]".repeat(16)
         private val PACKAGE_ID = Regex("[A-Za-z0-9._][A-Za-z0-9._-]{0,127}")
         private val LIST_LINE = Regex("pkg_type \\[(\\w+)]\\s+pkgid \\[([^\\]]+)]\\s+name \\[(.*)]\\s+version \\[([^\\]]*)]")
