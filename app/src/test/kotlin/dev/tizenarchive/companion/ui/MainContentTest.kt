@@ -287,7 +287,7 @@ class MainContentTest {
         show(UiState(mode = InstallMode.WIFI, files = files, states = states))
         compose.onNodeWithText(str(R.string.state_watch_refused, "Install failed (primary error -12). -12")).assertExists()
         compose.onNodeWithText(str(R.string.show_watch_diagnostics)).assertExists()
-        compose.onNodeWithText("Standard install failed: Check certificate error [-12]", substring = true).assertCountEquals(0)
+        compose.onNodeWithText("Standard install failed: Check certificate error [-12]", substring = true).assertDoesNotExist()
         compose.onNodeWithText(str(R.string.show_watch_diagnostics)).performClick()
         compose.onNodeWithText("Standard install failed: Check certificate error [-12]", substring = true).assertExists()
     }
