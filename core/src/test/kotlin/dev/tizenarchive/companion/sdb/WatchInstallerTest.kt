@@ -200,6 +200,9 @@ class WatchInstallerTest {
         assertTrue(message.contains("drwxr-xr-x"))
         assertTrue(message.contains("-rw-r--r--"))
         assertFalse(message.contains("/opt/usr/apps/tmp/package.wgt"))
+        val rawOutput = requireNotNull(result.rawOutput)
+        assertTrue(rawOutput.contains("<watch-path>"))
+        assertFalse(rawOutput.contains("/opt/usr/apps/tmp/package.wgt"))
     }
 
     @Test
