@@ -282,7 +282,7 @@ class MainContentTest {
 
     @Test
     fun `watch install diagnostics are hidden until expanded`() {
-        val message = "Install failed (primary error -12).\nMount install failed: Image error [-24]\\nStandard install failed: Check certificate error [-12]"
+        val message = "Install failed (primary error -12).\nMount install failed: Image error [-24]\nStandard install failed: Check certificate error [-12]"
         val files = listOf(file("diagnostic.wgt"))
         val states = mapOf(files[0].uri to ItemState.WatchRefused(-12, message))
         show(UiState(mode = InstallMode.WIFI, files = files, states = states))
