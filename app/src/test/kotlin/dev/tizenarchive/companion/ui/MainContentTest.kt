@@ -280,6 +280,19 @@ class MainContentTest {
     }
 
     @Test
+    fun `watch install diagnostics are hidden until expanded`() {
+        val message = "Install failed (primary error -12).\\nMount install failed: Image error [-24]\\nStandard install failed: Check certificate error [-12]"
+        val files = listOf(file("diagnostic.wgt"))
+        val states = mapOf(files[0].uri to ItemState.WatchRefused(-12, message))
+        show(UiState(mode = InstallMode.WIFI, files = files, states = states))
+        compose.onNodeWithText(str(R.string.state_watch_refused, "Install failed (primary error -12). -12")).assertExists()
+        compose.onNodeWithText(str(R.string.show_watch_diagnostics)).assertExists()
+        compose.onNodeWithText("Standard install failed: Check certificate error [-12]").assertDoesNotExist()
+        compose.onNodeWithText(str(R.string.show_watch_diagnostics)).performClick()
+        compose.onNodeWithText("Standard install failed: Check certificate error [-12]").assertExists()
+    }
+
+    @Test
     fun `the search button asks for a search and is only offered in wifi mode`() {
         show(UiState())
         toggleSetup()
