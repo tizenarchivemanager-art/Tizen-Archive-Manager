@@ -26,7 +26,7 @@ jobs:
       - name: Determine release version
         id: app_version
         run: |
-          version="$(sed -nE 's/^[[:space:]]*versionName = "([^"]+)".*/\\1/p' app/build.gradle.kts | head -n1)"
+          version="$(sed -nE 's/^[[:space:]]*versionName = "([^"]+)".*/\1/p' app/build.gradle.kts | head -n1)"
           test -n "$version"
           echo "value=$version" >> "$GITHUB_OUTPUT"
       - name: Prepare signing key
