@@ -86,7 +86,8 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
             val mountOutput = diagnosticOutput(mounted.rawOutput)
             val standardOutput = diagnosticOutput(standard.rawOutput)
             val details = buildString {
-                append("Mount install failed: ${mounted.message ?: "error ${mounted.code}"}")
+                append("Install failed (primary error ${standard.code ?: mounted.code ?: "unknown"}).")
+                append("\nMount install failed: ${mounted.message ?: "error ${mounted.code}"}")
                 if (mountOutput.isNotBlank()) append("\nMount pkgcmd output:\n").append(mountOutput)
                 append("\nStandard install failed: ${standard.message ?: "error ${standard.code}"}")
                 if (standardOutput.isNotBlank()) append("\nStandard pkgcmd output:\n").append(standardOutput)
