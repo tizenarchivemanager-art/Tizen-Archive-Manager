@@ -148,6 +148,20 @@ class WatchInstallerTest {
         assertTrue(requireNotNull(result.message).contains("Check certificate error"))
     }
     @Test
+    fun `a missing mount status code is not retried`() {
+        val service = FakeService().also {
+            it.answers["-w 2>&1"] = "pkgcmd usage: install <options>"
+        }
+        val result = WatchInstaller(service).install(packageFile(), PackageType.WGT)
+        assertFalse(result.success)
+        assertEquals(null, result.code)
+        assertEquals(null, result.mountCode)
+        assertEquals(null, result.standardCode)
+        assertEquals(1, service.steps.count { it.startsWith("pkgcmd -i ") })
+        assertTrue(service.steps.last().startsWith("rm -f "))
+    }
+
+    @Test
     fun `image error retries normal installation and succeeds`() {
         val service = FakeService().also {
             it.answers["-w 2>&1"] = "key[error] val[-24]\nkey[end] val[fail]\nprocessing result : Image error [-24] failed"
@@ -187,6 +201,8 @@ class WatchInstallerTest {
 
         assertFalse(result.success)
         assertEquals(-12, result.code)
+        assertEquals(-27, result.mountCode)
+        assertEquals(-12, result.standardCode)
         val message = requireNotNull(result.message)
         assertTrue(message.contains("Side loading error"))
         assertTrue(message.contains("Non trusted certificate is used"))
