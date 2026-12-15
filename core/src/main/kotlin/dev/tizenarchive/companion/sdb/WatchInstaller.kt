@@ -78,7 +78,7 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
                     standard.code,
                     standard.message,
                     standard.rawOutput,
-                    mountedCode = mounted.code,
+                    mountCode = mounted.code,
                     standardCode = standard.code,
                 )
             }
@@ -99,7 +99,7 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
                 standard.code ?: mounted.code,
                 details,
                 listOfNotNull(mounted.rawOutput, standard.rawOutput).joinToString("\n--- standard install ---\n").take(MAX_DIAGNOSTIC_CHARS),
-                mountedCode = mounted.code,
+                mountCode = mounted.code,
                 standardCode = standard.code,
             )
         } finally {
