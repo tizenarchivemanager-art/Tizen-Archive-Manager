@@ -150,7 +150,7 @@ class WatchInstallerTest {
     @Test
     fun `a missing mount status code is not retried`() {
         val service = FakeService().also {
-            it.answers["-w 2>&1"] = "pkgcmd usage: install <options>"
+            it.answers["-w 2>&1"] = "pkgcmd usage: install <options>\nkey[end] val[fail]"
         }
         val result = WatchInstaller(service).install(packageFile(), PackageType.WGT)
         assertFalse(result.success)
