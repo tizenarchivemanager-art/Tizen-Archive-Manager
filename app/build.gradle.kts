@@ -12,7 +12,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "de.meisterbaer.tizenarchivemanager"
+        applicationId = "dev.tizenarchive.manager"
         minSdk = 26
         targetSdk = 37
         versionCode = 6
