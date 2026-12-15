@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.SelectionContainer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -691,6 +692,7 @@ private fun FileRow(file: PackageFile, preview: PackagePreview?, checked: Boolea
             preview?.icon?.let { Image(bitmap = it, contentDescription = null, modifier = Modifier.fillMaxSize()) }
         }
         Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
+            var showWatchDiagnostics by remember(itemState) { mutableStateOf(false) }
             Text(preview?.name ?: file.name, style = MaterialTheme.typography.bodyLarge)
             val details = listOfNotNull(
                 preview?.packageId,
@@ -703,6 +705,19 @@ private fun FileRow(file: PackageFile, preview: PackagePreview?, checked: Boolea
                 style = MaterialTheme.typography.bodySmall,
                 color = if (itemState is ItemState.Failed || itemState is ItemState.SignatureConflict) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (itemState is ItemState.WatchRefused && !itemState.message.isNullOrBlank()) {
+                TextButton(
+                    onClick = { showWatchDiagnostics = !showWatchDiagnostics },
+                    contentPadding = PaddingValues(0.dp),
+                ) {
+                    Text(stringResource(if (showWatchDiagnostics) R.string.hide_watch_diagnostics else R.string.show_watch_diagnostics))
+                }
+                if (showWatchDiagnostics) {
+                    SelectionContainer {
+                        Text(itemState.message, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
             val warning = preview?.signature?.takeIf { it.worthWarning && itemState == null }
             if (warning != null) {
                 Text(describe(warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -757,7 +772,7 @@ private fun describe(state: ItemState): String = when (state) {
 }
 
 @Composable
-private fun refusal(state: ItemState.WatchRefused): String = listOfNotNull(state.message, state.code?.let { "$it" }).joinToString(" ")
+private fun refusal(state: ItemState.WatchRefused): String = listOfNotNull(state.message?.lineSequence()?.firstOrNull(), state.code?.let { "$it" }).joinToString(" ")
     .ifEmpty { stringResource(R.string.state_watch_refused_unknown) }
 
 private fun watchProblemText(error: SdbError): Int = when (error) {
