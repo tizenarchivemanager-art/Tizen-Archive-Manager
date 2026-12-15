@@ -169,6 +169,9 @@ class WatchInstallerTest {
         }
         val result = WatchInstaller(service).install(packageFile(), PackageType.WGT)
         assertTrue(result.success)
+        assertEquals(-24, result.mountCode)
+        assertEquals(null, result.standardCode)
+        assertEquals(null, result.code)
         assertEquals(2, service.steps.count { it.startsWith("pkgcmd -i ") })
         assertTrue(service.steps.any { it.startsWith("pkgcmd -i -t wgt -p ") && it.endsWith(" -w 2>&1") })
         assertTrue(service.steps.any { it.startsWith("pkgcmd -i -t wgt -p ") && !it.contains(" -w ") && it.endsWith(" 2>&1") })
