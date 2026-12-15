@@ -53,9 +53,14 @@ public class TcpSdbProbe(
                 return ProbeResult.NONE
             }
             socket.soTimeout = maxOf(timeoutMs, MIN_ANSWER_MS)
-            val output = socket.getOutputStream()
-            output.write(SdbPacket(SdbPacket.CNXN, VERSION, MAX_DATA, "host::\u0000".toByteArray(Charsets.US_ASCII)).encode())
-            output.flush()
+            try {
+                val output = socket.getOutputStream()
+                output.write(SdbPacket(SdbPacket.CNXN, VERSION, MAX_DATA, "host::\u0000".toByteArray(Charsets.US_ASCII)).encode())
+                output.flush()
+            } catch (_: SocketException) {
+                // Some SDB daemons reset the connection as soon as the host connects.
+                return ProbeResult.SDB_BUSY
+            }
             return try {
                 val packet = SdbPacket.read(socket.getInputStream(), MAX_PACKET)
                 if (packet.command == SdbPacket.AUTH || packet.command == SdbPacket.CNXN) ProbeResult.SDB else ProbeResult.OTHER
