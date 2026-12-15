@@ -7,6 +7,10 @@ public class PkgcmdResult(
     public val message: String? = null,
     /** Bounded raw output returned by the watch's package manager. */
     public val rawOutput: String? = null,
+    /** Error code from the mount/store install attempt, when a standard retry followed. */
+    public val mountCode: Int? = null,
+    /** Error code from the standard install attempt, when it followed a mount failure. */
+    public val standardCode: Int? = null,
 )
 
 /**
@@ -23,6 +27,7 @@ public class PkgcmdOutput {
 
     /** Feeds one line; returns the install percentage when the line carries one. */
     public fun feed(line: String): Int? {
+        PERCENT.find(line)?.let { return it.groupValues[1].toIntOrNull()?.coerceIn(0, 100) }
         if (raw.length < MAX_RAW_OUTPUT_CHARS) {
             val remaining = MAX_RAW_OUTPUT_CHARS - raw.length
             raw.append(line.take(remaining.coerceAtLeast(0)))
@@ -30,7 +35,6 @@ public class PkgcmdOutput {
         } else {
             truncated = true
         }
-        PERCENT.find(line)?.let { return it.groupValues[1].toIntOrNull()?.coerceIn(0, 100) }
         END.find(line)?.let { if (it.groupValues[1] == "ok") endOk = true else failed = true }
         ERROR.find(line)?.let { code = it.groupValues[1].toIntOrNull() ?: code }
         ERROR_DETAIL.find(line)?.let { message = it.groupValues[1].trim() }
