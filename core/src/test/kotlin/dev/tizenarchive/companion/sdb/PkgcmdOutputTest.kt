@@ -107,10 +107,10 @@ class PkgcmdOutputTest {
 
     @Test
     fun `install progress lines are excluded from bounded diagnostic output`() {
-        val text = "starting install\\nkey[install_percent] val[10]\\nkey[install_percent] val[75]\\npackage rejected"
+        val text = "starting install\nkey[install_percent] val[10]\nkey[install_percent] val[75]\npackage rejected"
         val (result, percents) = parse(text)
         assertEquals(listOf(10, 75), percents)
-        assertEquals("starting install\\npackage rejected", result.rawOutput)
+        assertEquals("starting install\npackage rejected", result.rawOutput)
     }
 
     @Test
