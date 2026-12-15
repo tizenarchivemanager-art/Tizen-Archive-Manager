@@ -1,6 +1,9 @@
 package dev.tizenarchive.companion.sdb
 
-/** How a `pkgcmd` run ended. [code] and [message] come from the watch (for example `-24`, `Image error`). */
+/**
+ * How a `pkgcmd` run ended. [code] is the primary UI code: on a failed two-stage install it is the standard
+ * attempt's code when present, otherwise the mount attempt's code. [message] comes from the watch.
+ */
 public class PkgcmdResult(
     public val success: Boolean,
     public val code: Int? = null,
