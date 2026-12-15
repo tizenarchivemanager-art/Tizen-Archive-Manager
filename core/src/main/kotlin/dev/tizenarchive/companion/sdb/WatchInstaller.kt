@@ -121,7 +121,9 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
         service.shell(command) { line ->
             output.feed(line)?.let { progress(InstallProgress.Installing(it)) }
         }
-        return output.result()
+        val result = output.result()
+        // Keep the structured raw-output field safe as well as the user-visible diagnostic message.
+        return PkgcmdResult(result.success, result.code, result.message, diagnosticOutput(result.rawOutput))
     }
 
     /** Adds bounded package-manager output to the user-visible refusal without leaking remote absolute paths. */
