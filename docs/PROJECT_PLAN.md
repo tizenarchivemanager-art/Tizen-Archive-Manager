@@ -8,14 +8,15 @@ This plan records product requirements and implementation status for the Tizen A
 
 The fork uses a separate Android application ID:
 
-- `applicationId`: `de.meisterbaer.tizenarchivemanager`
+- `applicationId`: `dev.tizenarchive.manager`
 - Android/Kotlin `namespace`: `dev.tizenarchive.companion`
 
 Keeping the existing namespace and Kotlin package paths avoids an unnecessary source-wide rewrite. The distinct application ID permits the original app and fork to be installed side by side.
 
 ### Decision and implementation rules
 
-- Use `de.meisterbaer.tizenarchivemanager` as the long-term `applicationId`; do not change it again after publishing.
+- Use `dev.tizenarchive.manager` as the long-term `applicationId`; do not change it again after publishing.
+- The neutral project namespace removes the legacy developer alias from the Android package identifier. The existing Kotlin `namespace` and source packages remain unchanged.
 - Keep the existing `namespace` and Kotlin package paths for now: they govern generated names such as `R` and `BuildConfig`.
 - Keep the manifest action `dev.tizenarchive.companion.COMPANION` stable. It is the shared discovery contract used by helper apps.
 - The in-app updater now reads releases from `tizenarchivemanager-art/Tizen-Archive-Manager` and retains the established APK asset name `tizen-archive-android-<version>.apk`.
