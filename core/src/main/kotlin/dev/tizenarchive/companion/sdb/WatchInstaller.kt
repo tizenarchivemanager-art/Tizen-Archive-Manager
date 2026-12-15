@@ -72,7 +72,16 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
 
             // Try the regular package-manager path once after a mount-install refusal; signature checks remain enforced.
             val standard = runInstall("pkgcmd -i -t ${type.pkgcmdName} -p $remote 2>&1", progress)
-            if (standard.success) return standard
+            if (standard.success) {
+                return PkgcmdResult(
+                    true,
+                    standard.code,
+                    standard.message,
+                    standard.rawOutput,
+                    mountedCode = mounted.code,
+                    standardCode = standard.code,
+                )
+            }
 
             val mountOutput = diagnosticOutput(mounted.rawOutput)
             val standardOutput = diagnosticOutput(standard.rawOutput)
@@ -89,6 +98,8 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
                 standard.code ?: mounted.code,
                 details,
                 listOfNotNull(mounted.rawOutput, standard.rawOutput).joinToString("\n--- standard install ---\n").take(MAX_DIAGNOSTIC_CHARS),
+                mountedCode = mounted.code,
+                standardCode = standard.code,
             )
         } finally {
             staged?.let {
@@ -135,7 +146,7 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
             if (raw.isNotBlank()) append(if (isNotEmpty()) "\n" else "").append("$label pkgcmd output:\n").append(raw)
             if (context.isNotBlank()) append(if (isNotEmpty()) "\n" else "").append("Staging context:\n").append(context)
         }.ifBlank { result.message }
-        return PkgcmdResult(result.success, result.code, message, result.rawOutput)
+        return PkgcmdResult(result.success, result.code, message, result.rawOutput, mountCode = result.code)
     }
 
     private fun readStagingContext(directory: String, packagePath: String): String = try {
