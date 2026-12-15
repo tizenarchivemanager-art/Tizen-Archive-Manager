@@ -714,7 +714,7 @@ private fun FileRow(file: PackageFile, preview: PackagePreview?, checked: Boolea
                 }
                 if (showWatchDiagnostics) {
                     SelectionContainer {
-                        Text(itemState.message, style = MaterialTheme.typography.bodySmall)
+                        Text(itemState.message.orEmpty(), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
