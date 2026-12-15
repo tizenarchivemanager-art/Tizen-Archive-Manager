@@ -8,14 +8,14 @@ This plan records product requirements and implementation status for the Tizen A
 
 The fork uses a separate Android application ID:
 
-- `applicationId`: `de.meisterbaer.tizenarchivemanager`
+- `applicationId`: `dev.tizenarchive.manager`
 - Android/Kotlin `namespace`: `dev.tizenarchive.companion`
 
 Keeping the existing namespace and Kotlin package paths avoids an unnecessary source-wide rewrite. The distinct application ID permits the original app and fork to be installed side by side.
 
 ### Decision and implementation rules
 
-- Use `de.meisterbaer.tizenarchivemanager` as the long-term `applicationId`; do not change it again after publishing.
+- Use `dev.tizenarchive.manager` as the long-term `applicationId`; do not change it again after publishing.
 - Keep the existing `namespace` and Kotlin package paths for now: they govern generated names such as `R` and `BuildConfig`.
 - Keep the manifest action `dev.tizenarchive.companion.COMPANION` stable. It is the shared discovery contract used by helper apps.
 - The in-app updater now reads releases from `tizenarchivemanager-art/Tizen-Archive-Manager` and retains the established APK asset name `tizen-archive-android-<version>.apk`.
@@ -423,7 +423,7 @@ This section consolidates every actionable finding and improvement proposal from
 - **DONE – Regression coverage added:** Tests cover separate mount/standard error codes, missing-code no-retry behavior, and exclusion of progress lines from raw diagnostics.
 - **DONE – Diagnostic UI separation:** Wi-Fi refusal rows now show only the primary error summary by default. Full watch diagnostics are behind a show/hide control and rendered in a selectable text container, so large package-manager output no longer expands every queue row automatically. A Compose regression test covers the collapsed and expanded states.
 - **IN PROGRESS – Validation:** These changes are on PR #25 branch `fix/wifi-wgt-install-path`; rerun complete CI on the resulting head before treating them as verified.
-- **TODO – First-release identity gate:** Review the current Android application ID `de.meisterbaer.tizenarchivemanager` for developer-privacy acceptability before the first public release. The ID is already recorded as the long-term identity in this plan, so do not change it without an explicit decision; after release, changing it would publish a different Android app.
+- **TODO – First-release identity gate:** Review the current Android application ID `dev.tizenarchive.manager` for developer-privacy acceptability before the first public release. The ID is already recorded as the long-term identity in this plan, so do not change it without an explicit decision; after release, changing it would publish a different Android app.
 - **TODO – Release metadata gate:** Confirm Fastlane changelog coverage for the actual release `versionCode` (currently 6), verify all required English store metadata and screenshots, and ensure the first release notes accurately describe tested functionality and Wi-Fi limitations.
 - **TODO – Final release verification:** Build a signed release APK with a maintainer-controlled key, independently verify its package ID, version, SHA-256 and signing-certificate fingerprint, then publish only after privacy review of the APK, metadata, Git history and release assets.
 
