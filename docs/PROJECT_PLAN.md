@@ -136,7 +136,7 @@ Before an independent public release, verify that:
 
 - `Operation not allowed [-4]` is documented in Tizen installation troubleshooting as potentially caused by a package API version higher than the target device's platform version. Samsung's baseline SDK guidance gives the same example: package API 5 rejected by a Tizen 4.0.0 device. This is a plausible explanation for the Gear S3 running Tizen 4.0.0.7, but must be verified against the package manifest before drawing a conclusion.
 - `Undefined Error [-27]` appears in Gear S3 sideloading reports with the more specific package-manager text `Side loading error`. The available report does not establish a single root cause. Treat it as an unresolved package/signature/side-loading restriction, not a generic connection failure.
-- The current app displays the package manager's error name and numeric code, but does not yet expose enough package metadata or diagnostic context to explain these failures to the user.
+- The current main branch (after PR #25) captures bounded raw pkgcmd output, including any error message detail, and exposes it behind an expandable diagnostic view. The earlier three reports came from a build before this diagnostic improvement, so their summary codes alone are insufficient to identify the exact sub-cause.
 
 ### Next diagnostic actions
 
@@ -436,3 +436,14 @@ This section consolidates every actionable finding and improvement proposal from
 - **BLOCKED – Git history author metadata:** A review of all 160 commits currently reachable from `main` found 43 commits authored under the legacy developer identity. The associated author metadata includes a non-GitHub contact address. This is already public; changing future commit settings does not remove historical metadata. No history rewrite or force-push has been performed.
 - **BLOCKED – Android application identity:** The current `applicationId` contains the same legacy personal alias. Confirm or replace it before the first release; changing it after publication would create a different Android app and prevent normal in-place updates.
 - **Security decision:** Do not publish a release while these two privacy gates remain unresolved. History cleanup would require a coordinated rewrite of affected branches/tags and careful preservation of upstream contributor attribution; obtain explicit approval before any force-push or ruleset change.
+
+### Archive source and refined error-code interpretation (2026-12-15)
+
+- The user confirms Camera Controller, CatchThemAll and TransGear were all downloaded from the public Tizen Archive catalog, including its paginated app listings. Do not request these files from the user as the first step; use the archive's package/version detail records and signature analyzer where accessible.
+- Tizen Archive states that packages are stored exactly as released by their authors, with original signatures. Its public read-only MCP service can search the catalog and return package/version metadata and signature verdicts, but does not provide package file bytes.
+- Error -4 is not uniquely diagnostic. Samsung's baseline SDK troubleshooting documents a package API version higher than the platform version as one cause. Tizen installation troubleshooting also documents "Load archive info fail" under the same "Operation not allowed [-4]" summary. Therefore inspect the detailed error message line before assigning an API-compatibility cause.
+- Error -27: A Gear S3 report shows "Side loading error" alongside "Undefined Error [-27]". This supports the package-manager classification as side-loading refusal, but does not prove a single cause for every package.
+- Error -12: Tizen tooling documents detailed sub-causes including invalid certificate chain (<-3>), device not registered (<-30>), and non-trusted certificate (<-32>). The summary "Check certificate error [-12]" alone cannot distinguish them. TransGear's archive record identifies an unknown distributor CA (GEAR2 DEVELOPER Public CA Class) and expired certificate dates, making signature trust the strong candidate for that package.
+- Do not retry -4, -12 or -27 with the -24 fallback. Preserve the watch's original code and detailed output; explain only confirmed sub-causes.
+- **IN PROGRESS:** Use the archive's package detail records for Camera Controller and CatchThemAll to compare API/profile/signature metadata. For TransGear, retain the archive's "Not verified" verdict and unknown distributor CA as evidence, not as a guaranteed complete diagnosis.
+- **TODO:** For future real-device reproduction on the current diagnostic build, expand the watch refusal details and capture the full output for each test. This will reveal whether the watch supplies the specific sub-cause above the summary line.
