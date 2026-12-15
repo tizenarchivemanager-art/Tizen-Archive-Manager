@@ -23,6 +23,12 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" > /dev/null
           echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: Determine release version
+        id: app_version
+        run: |
+          version="$(sed -nE 's/^[[:space:]]*versionName = "([^"]+)".*/\\1/p' app/build.gradle.kts | head -n1)"
+          test -n "$version"
+          echo "value=$version" >> "$GITHUB_OUTPUT"
       - name: Prepare signing key
         env:
           ANDROID_SIGNING_KEYSTORE_BASE64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
@@ -49,7 +55,7 @@ jobs:
       - name: Upload signed APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: tizen-archive-manager-0.3.2-signed-apk
+          name: tizen-archive-manager-${{ steps.app_version.outputs.value }}-signed-apk
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 30
