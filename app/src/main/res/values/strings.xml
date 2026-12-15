@@ -113,6 +113,8 @@
     <string name="state_done_watch">Installed on the watch</string>
     <string name="state_watch_refused">The watch refused the package (%1$s)</string>
     <string name="state_watch_refused_unknown">The watch did not report a result</string>
+    <string name="show_watch_diagnostics">Show install diagnostics</string>
+    <string name="hide_watch_diagnostics">Hide install diagnostics</string>
     <string name="state_no_wifi">The phone is not connected to Wi-Fi</string>
     <string name="watch_problem_unreachable">Cannot reach the watch. Check the address, that Wi-Fi and Debugging are on, wake the watch, and allow access to the local network for this app.</string>
     <string name="watch_problem_busy">The watch closed the connection: another sdb tool (for example on a computer) is probably connected to it. Disconnect it and try again.</string>
