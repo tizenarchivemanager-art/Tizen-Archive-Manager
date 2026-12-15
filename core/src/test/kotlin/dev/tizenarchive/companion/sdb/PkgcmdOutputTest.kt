@@ -94,6 +94,26 @@ class PkgcmdOutputTest {
     }
 
     @Test
+    fun `raw package manager output is retained for diagnostics`() {
+        val text = """
+            path is /opt/usr/apps/tmp/package.wgt
+            key[error] val[-24]
+            key[end] val[fail]
+            processing result : Image error [-24] failed
+        """.trimIndent()
+        val (result, _) = parse(text)
+        assertEquals(text, result.rawOutput)
+    }
+
+    @Test
+    fun `install progress lines are excluded from bounded diagnostic output`() {
+        val text = "starting install\nkey[install_percent] val[10]\nkey[install_percent] val[75]\npackage rejected"
+        val (result, percents) = parse(text)
+        assertEquals(listOf(10, 75), percents)
+        assertEquals("starting install\npackage rejected", result.rawOutput)
+    }
+
+    @Test
     fun `percentages are limited to 0 to 100`() {
         val output = PkgcmdOutput()
         assertEquals(100, output.feed("key[install_percent] val[250]"))

@@ -18,13 +18,19 @@ class WatchInstallerTest {
         override val banner = "device::SM-R800::0"
         val steps = mutableListOf<String>()
         val answers = mutableMapOf<String, String>()
+        val unusableDirs = mutableSetOf<String>()
         var failOn: String? = null
         var pushed: ByteArray? = null
 
         override fun shell(command: String, onLine: (String) -> Unit): String {
             steps += command
             if (failOn != null && command.startsWith(failOn!!)) throw SdbException(SdbError.DISCONNECTED, "gone")
-            val out = answers.entries.firstOrNull { command.contains(it.key) }?.value ?: ""
+            // Preparation markers must take precedence over broad pkgcmd output matchers such as " 2>&1".
+            val out = when {
+                "__TAM_WATCH_INSTALL_DIR_READY__" in command && unusableDirs.none { command.contains(it) } -> "__TAM_WATCH_INSTALL_DIR_READY__"
+                "__TAM_WATCH_PACKAGE_READY__" in command -> "__TAM_WATCH_PACKAGE_READY__"
+                else -> answers.entries.firstOrNull { command.contains(it.key) }?.value ?: ""
+            }
             out.lines().forEach(onLine)
             return out
         }
@@ -74,11 +80,14 @@ class WatchInstallerTest {
         val result = WatchInstaller(service).install(file, PackageType.WGT) { events += it }
 
         assertTrue(result.success)
-        val remote = "/home/owner/share/tmp/sdk_tools/${sha.take(16)}.wgt"
+        val remote = "/opt/usr/apps/tmp/${sha.take(16)}.wgt"
         assertEquals(
             listOf(
-                "mkdir -p /home/owner/share/tmp/sdk_tools; rm -f /home/owner/share/tmp/sdk_tools/${"[0-9a-f]".repeat(16)}.wgt /home/owner/share/tmp/sdk_tools/${"[0-9a-f]".repeat(16)}.tpk",
+                "if [ ! -d /opt/usr/apps/tmp ]; then mkdir -p /opt/usr/apps/tmp 2>&1 && chmod 755 /opt/usr/apps/tmp 2>&1; fi; " +
+                    "[ -d /opt/usr/apps/tmp ] && [ -w /opt/usr/apps/tmp ] && rm -f $remote 2>&1 && echo __TAM_WATCH_INSTALL_DIR_READY__",
                 "push $remote",
+                "chmod 644 $remote 2>&1 && echo __TAM_WATCH_PACKAGE_READY__",
+                "ls -ld /opt/usr/apps/tmp; ls -l $remote",
                 "pkgcmd -i -t wgt -p $remote -w 2>&1",
                 "rm -f $remote",
             ),
@@ -99,12 +108,84 @@ class WatchInstallerTest {
     }
 
     @Test
+    fun `an unusable default directory falls back to the SDK staging directory`() {
+        val service = FakeService().also {
+            it.answers["pkgcmd -i"] = ok
+            it.unusableDirs += WatchInstaller.DEFAULT_DIR
+        }
+        val result = WatchInstaller(service).install(packageFile(), PackageType.WGT)
+        assertTrue(result.success)
+        val legacy = WatchInstaller.LEGACY_DIR
+        assertTrue(service.steps.any { it.startsWith("push $legacy/") })
+        assertTrue(service.steps.any { it.startsWith("pkgcmd -i -t wgt -p $legacy/") })
+        assertTrue(service.steps.last().startsWith("rm -f $legacy/"))
+    }
+
+    @Test
+    fun `no usable directory is reported before anything is uploaded`() {
+        val service = FakeService().also { it.unusableDirs += listOf(WatchInstaller.DEFAULT_DIR, WatchInstaller.LEGACY_DIR) }
+        assertThrows(InstallPreparationException::class.java) { WatchInstaller(service).install(packageFile(), PackageType.WGT) }
+        assertTrue(service.steps.none { it.startsWith("push ") || it.startsWith("pkgcmd") })
+    }
+
+    @Test
+    fun `a custom directory has no fallback`() {
+        val service = FakeService().also { it.unusableDirs += "/tmp/custom" }
+        assertThrows(InstallPreparationException::class.java) { WatchInstaller(service, "/tmp/custom").install(packageFile(), PackageType.WGT) }
+        assertTrue(service.steps.none { it.contains(WatchInstaller.LEGACY_DIR) })
+    }
+
+    @Test
+    fun `image error followed by a different refusal keeps both reasons`() {
+        val service = FakeService().also {
+            it.answers["-w 2>&1"] = "key[error] val[-24]\\nkey[end] val[fail]\\nprocessing result : Image error [-24] failed"
+            it.answers[" 2>&1"] = "key[error] val[-12]\\nkey[end] val[fail]\\nprocessing result : Check certificate error [-12] failed"
+        }
+        val result = WatchInstaller(service).install(packageFile(), PackageType.WGT)
+        assertFalse(result.success)
+        assertEquals(-12, result.code)
+        assertTrue(requireNotNull(result.message).contains("Image error"))
+        assertTrue(requireNotNull(result.message).contains("Check certificate error"))
+    }
+    @Test
+    fun `a missing mount status code is not retried`() {
+        val service = FakeService().also {
+            it.answers["-w 2>&1"] = "pkgcmd usage: install <options>\nkey[end] val[fail]"
+        }
+        val result = WatchInstaller(service).install(packageFile(), PackageType.WGT)
+        assertFalse(result.success)
+        assertEquals(null, result.code)
+        assertEquals(null, result.mountCode)
+        assertEquals(null, result.standardCode)
+        assertEquals(1, service.steps.count { it.startsWith("pkgcmd -i ") })
+        assertTrue(service.steps.last().startsWith("rm -f "))
+    }
+
+    @Test
     fun `image error retries normal installation and succeeds`() {
         val service = FakeService().also {
             it.answers["-w 2>&1"] = "key[error] val[-24]\nkey[end] val[fail]\nprocessing result : Image error [-24] failed"
             it.answers[" 2>&1"] = ok
         }
         val result = WatchInstaller(service).install(packageFile(), PackageType.WGT)
+        assertTrue(result.success)
+        assertEquals(-24, result.mountCode)
+        assertEquals(null, result.standardCode)
+        assertEquals(null, result.code)
+        assertEquals(2, service.steps.count { it.startsWith("pkgcmd -i ") })
+        assertTrue(service.steps.any { it.startsWith("pkgcmd -i -t wgt -p ") && it.endsWith(" -w 2>&1") })
+        assertTrue(service.steps.any { it.startsWith("pkgcmd -i -t wgt -p ") && !it.contains(" -w ") && it.endsWith(" 2>&1") })
+        assertTrue(service.steps.last().startsWith("rm -f "))
+    }
+
+    @Test
+    fun `side loading error retries standard installation and succeeds`() {
+        val service = FakeService().also {
+            it.answers["-w 2>&1"] = "key[error] val[-27] error message: :Side loading error\nkey[end] val[fail]\nprocessing result : Undefined Error [-27] failed"
+            it.answers[" 2>&1"] = ok
+        }
+        val result = WatchInstaller(service).install(packageFile(), PackageType.WGT)
+
         assertTrue(result.success)
         assertEquals(2, service.steps.count { it.startsWith("pkgcmd -i ") })
         assertTrue(service.steps.any { it.startsWith("pkgcmd -i -t wgt -p ") && it.endsWith(" -w 2>&1") })
@@ -113,7 +194,51 @@ class WatchInstallerTest {
     }
 
     @Test
-    fun `non image errors do not retry normal installation`() {
+    fun `side loading and standard install failures retain both reasons`() {
+        val service = FakeService().also {
+            it.answers["-w 2>&1"] = "path is /opt/usr/apps/tmp/package.wgt\nkey[error] val[-27] error message: :Side loading error\nkey[end] val[fail]\nprocessing result : Undefined Error [-27] failed"
+            it.answers[" 2>&1"] = "path is /opt/usr/apps/tmp/package.wgt\nkey[error] val[-12] error message: :Non trusted certificate is used\nkey[end] val[fail]\nprocessing result : Check certificate error [-12] failed"
+            it.answers["ls -ld"] = "drwxr-xr-x owner users 4096 .\n-rw-r--r-- owner users 5000 package.wgt"
+        }
+        val result = WatchInstaller(service).install(packageFile(), PackageType.WGT)
+
+        assertFalse(result.success)
+        assertEquals(-12, result.code)
+        assertEquals(-27, result.mountCode)
+        assertEquals(-12, result.standardCode)
+        val message = requireNotNull(result.message)
+        assertTrue(message.contains("Side loading error"))
+        assertTrue(message.contains("Non trusted certificate is used"))
+        assertTrue(message.contains("Mount pkgcmd output:"))
+        assertTrue(message.contains("Standard pkgcmd output:"))
+        assertTrue(message.contains("Staging context:"))
+        assertTrue(message.contains("processing result : Undefined Error [-27] failed"))
+        assertTrue(message.contains("processing result : Check certificate error [-12] failed"))
+        assertTrue(message.contains("<watch-path>"))
+        assertTrue(message.contains("Staging context:"))
+        assertTrue(message.contains("drwxr-xr-x"))
+        assertTrue(message.contains("-rw-r--r--"))
+        assertFalse(message.contains("/opt/usr/apps/tmp/package.wgt"))
+        val rawOutput = requireNotNull(result.rawOutput)
+        assertTrue(rawOutput.contains("<watch-path>"))
+        assertFalse(rawOutput.contains("/opt/usr/apps/tmp/package.wgt"))
+    }
+
+    @Test
+    fun `diagnostic redaction preserves URLs and ordinary slash separated text`() {
+        val service = FakeService().also {
+            it.answers["-w 2>&1"] = "path is /opt/usr/apps/tmp/package.wgt\\nURI http://tizen.org/category/wearable_clock\\ntext a/b\\nkey[error] val[-24]\\nkey[end] val[fail]"
+        }
+        val result = WatchInstaller(service).install(packageFile(), PackageType.WGT)
+        val message = requireNotNull(result.message)
+        assertTrue(message.contains("http://tizen.org/category/wearable_clock"))
+        assertTrue(message.contains("text a/b"))
+        assertTrue(message.contains("path is <watch-path>"))
+        assertFalse(message.contains("/opt/usr/apps/tmp/package.wgt"))
+    }
+
+    @Test
+    fun `non retryable errors do not retry normal installation`() {
         val service = FakeService().also {
             it.answers["pkgcmd -i"] = "key[error] val[-12]\nkey[end] val[fail]\nprocessing result : Check certificate error [-12] failed"
         }
@@ -136,7 +261,7 @@ class WatchInstallerTest {
     fun `the remote name and the commands contain only safe characters`() {
         val service = FakeService().also { it.answers["pkgcmd -i"] = ok }
         WatchInstaller(service).install(File(dir, "evil name; rm -rf %2F\$(id).wgt").also { it.writeBytes(ByteArray(10)) }, PackageType.WGT)
-        for (step in service.steps) assertTrue(Regex("[A-Za-z0-9 /._:>&=;\\[\\]-]+").matches(step), step)
+        for (step in service.steps) assertTrue(Regex("[A-Za-z0-9 /._:>&=;!\\[\\]-]+").matches(step), step)
     }
 
     @Test

@@ -78,7 +78,7 @@ Wi-Fi way:
   network that isolates devices). To turn it on: Settings → About watch → Software, tap the software version five
   times, then Developer options → Debugging. Keep the watch's screen on while you connect: its Wi-Fi sleeps.
 - On Android 17 the permission to use the local network (Android asks when you search or send).
-- Tested on a Samsung Gear S3 Frontier (SM-R760, Tizen 4.0.0.7, firmware R760XXU2FUD1) over Wi-Fi. During this test, the watch refused a package with `The watch refused the package (Image error -24)`. The cause is unknown; this error alone does not establish a compatibility issue.
+- Tested on a Samsung Gear S3 Frontier (SM-R760, Tizen 4.0.0.7, firmware R760XXU2FUD1) over Wi-Fi. With the same verified Dado 1.0.0 WGT, the mount install path returned `Image error -24`; the standard install path returned `Side loading error -27`. Official Tizen Studio `sdb install` transferred the exact same file successfully but reproduced `-27` when the watch package manager processed it. Galaxy Wearable installed the same package successfully. The difference between the two installation contexts is unresolved; Wi-Fi installation is therefore experimental and not guaranteed.
 - No other `sdb` tool connected to the watch at the same moment (the watch serves one host at a time), and no VPN
   running on the phone (it can capture the traffic to the watch).
 - A separate test used a Galaxy Watch (SM-R800, Tizen 5.5) with Android 17; its transfer path was not recorded, so this is not counted as Wi-Fi/SDB evidence.

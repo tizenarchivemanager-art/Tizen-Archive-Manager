@@ -43,6 +43,8 @@ public class WatchPackage(
  * packages; watches that cannot mount the package in that mode get the normal install as a fallback.
  * Shell commands are built only from constants and values checked here, never from text inside a package.
  */
+public class InstallPreparationException(message: String) : IOException(message)
+
 public class WatchInstaller(private val service: SdbService, private val remoteDir: String = DEFAULT_DIR) {
     init {
         require(isSafeRemotePath(remoteDir)) { "Unsupported remote directory" }
@@ -50,32 +52,115 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
 
     /** Sends [file], installs it and removes the copy from the watch whatever the outcome. */
     public fun install(file: File, type: PackageType, progress: (InstallProgress) -> Unit = {}): PkgcmdResult {
-        val remote = "$remoteDir/${digestPrefix(file)}.${type.extension}"
-        // A copy left behind by an install that was cancelled or cut off cannot be removed from the phone's side: do it now
-        service.shell("mkdir -p $remoteDir; rm -f $remoteDir/$HEX16.${PackageType.WGT.extension} $remoteDir/$HEX16.${PackageType.TPK.extension}")
+        val name = "${digestPrefix(file)}.${type.extension}"
+        var staged: String? = null
         try {
+            val remote = "${prepareDirectory(name)}/$name"
+            staged = remote
+
             val total = file.length()
             file.inputStream().use { input -> service.push(remote, input) { progress(InstallProgress.Uploading(it, total)) } }
-            val mounted = runInstall("pkgcmd -i -t ${type.pkgcmdName} -p $remote -w 2>&1", progress)
-            if (mounted.success || mounted.code != IMAGE_ERROR) return mounted
+            val ready = service.shell("chmod 644 $remote 2>&1 && echo $PACKAGE_READY_MARKER")
+            if (PACKAGE_READY_MARKER !in ready) throw IOException("Could not prepare the uploaded package")
+            // Read-only context is captured before pkgcmd and before the staged file is removed.
+            val stagingContext = readStagingContext(remote.substringBeforeLast('/'), remote)
 
-            // Some Tizen versions cannot mount packages with -w. Retry once using the normal unpacking path.
-            return runInstall("pkgcmd -i -t ${type.pkgcmdName} -p $remote 2>&1", progress)
+            val mounted = runInstall("pkgcmd -i -t ${type.pkgcmdName} -p $remote -w 2>&1", progress)
+            val retryable = mounted.code?.let(RETRYABLE_INSTALL_ERRORS::contains) == true
+            if (mounted.success) return mounted
+            if (!retryable) return withDiagnostics(mounted, "Mount install", stagingContext)
+
+            // Try the regular package-manager path once after a mount-install refusal; signature checks remain enforced.
+            val standard = runInstall("pkgcmd -i -t ${type.pkgcmdName} -p $remote 2>&1", progress)
+            if (standard.success) {
+                return PkgcmdResult(
+                    true,
+                    standard.code,
+                    standard.message,
+                    standard.rawOutput,
+                    mountCode = mounted.code,
+                    standardCode = standard.code,
+                )
+            }
+
+            val mountOutput = diagnosticOutput(mounted.rawOutput)
+            val standardOutput = diagnosticOutput(standard.rawOutput)
+            val details = buildString {
+                append("Install failed (primary error ${standard.code}).")
+                append("\nMount install failed: ${mounted.message ?: "error ${mounted.code}"}")
+                if (mountOutput.isNotBlank()) append("\nMount pkgcmd output:\n").append(mountOutput)
+                append("\nStandard install failed: ${standard.message ?: "error ${standard.code}"}")
+                if (standardOutput.isNotBlank()) append("\nStandard pkgcmd output:\n").append(standardOutput)
+                val context = diagnosticOutput(stagingContext)
+                if (context.isNotBlank()) append("\nStaging context:\n").append(context)
+            }
+            return PkgcmdResult(
+                false,
+                standard.code ?: mounted.code,
+                details,
+                listOfNotNull(mounted.rawOutput, standard.rawOutput).joinToString("\n--- standard install ---\n").take(MAX_DIAGNOSTIC_CHARS),
+                mountCode = mounted.code,
+                standardCode = standard.code,
+            )
         } finally {
-            try {
-                service.shell("rm -f $remote")
-            } catch (_: SdbException) {
+            staged?.let {
+                try {
+                    service.shell("rm -f $it")
+                } catch (_: SdbException) {
+                }
             }
         }
     }
 
+    /**
+     * Selects a writable staging directory. Existing directory permissions are left untouched.
+     * The SDK staging directory is the compatibility fallback for Tizen 3/4 wearables.
+     */
+    private fun prepareDirectory(name: String): String {
+        val candidates = if (remoteDir == DEFAULT_DIR) listOf(DEFAULT_DIR, LEGACY_DIR) else listOf(remoteDir)
+        for (dir in candidates) {
+            val prepared = service.shell(
+                "if [ ! -d $dir ]; then mkdir -p $dir 2>&1 && chmod 755 $dir 2>&1; fi; " +
+                    "[ -d $dir ] && [ -w $dir ] && rm -f $dir/$name 2>&1 && echo $DIRECTORY_READY_MARKER"
+            )
+            if (DIRECTORY_READY_MARKER in prepared) return dir
+        }
+        throw InstallPreparationException("Could not prepare a writable install directory on the watch")
+    }
     private fun runInstall(command: String, progress: (InstallProgress) -> Unit): PkgcmdResult {
         progress(InstallProgress.Installing(null))
         val output = PkgcmdOutput()
         service.shell(command) { line ->
             output.feed(line)?.let { progress(InstallProgress.Installing(it)) }
         }
-        return output.result()
+        val result = output.result()
+        // Keep the structured raw-output field safe as well as the user-visible diagnostic message.
+        return PkgcmdResult(result.success, result.code, result.message, diagnosticOutput(result.rawOutput))
+    }
+
+    /** Adds bounded package-manager output to the user-visible refusal without leaking remote absolute paths. */
+    private fun withDiagnostics(result: PkgcmdResult, label: String, stagingContext: String): PkgcmdResult {
+        val raw = diagnosticOutput(result.rawOutput)
+        val context = diagnosticOutput(stagingContext)
+        val message = buildString {
+            result.message?.let(::append)
+            if (raw.isNotBlank()) append(if (isNotEmpty()) "\n" else "").append("$label pkgcmd output:\n").append(raw)
+            if (context.isNotBlank()) append(if (isNotEmpty()) "\n" else "").append("Staging context:\n").append(context)
+        }.ifBlank { result.message }
+        return PkgcmdResult(result.success, result.code, message, result.rawOutput, mountCode = result.code)
+    }
+
+    private fun readStagingContext(directory: String, packagePath: String): String = try {
+        service.shell("ls -ld $directory; ls -l $packagePath").take(MAX_STAGING_CONTEXT_CHARS)
+    } catch (_: SdbException) {
+        "Staging context unavailable"
+    }
+    private fun diagnosticOutput(raw: String?): String {
+        val remoteDirs = listOf(remoteDir, DEFAULT_DIR, LEGACY_DIR).distinct()
+        val sanitized = remoteDirs.fold(raw.orEmpty()) { output, directory ->
+            output.replace(Regex("${Regex.escape(directory)}/[A-Za-z0-9._-]+"), "<watch-path>")
+        }
+        return sanitized.take(MAX_DIAGNOSTIC_CHARS)
     }
 
     /** Every package the watch lists, system ones included: the output does not tell them apart. */
@@ -224,9 +309,19 @@ public class WatchInstaller(private val service: SdbService, private val remoteD
     }
 
     public companion object {
-        public const val DEFAULT_DIR: String = "/home/owner/share/tmp/sdk_tools"
+        public const val DEFAULT_DIR: String = "/opt/usr/apps/tmp"
+
+        /** Tizen SDK staging directory used by earlier Tizen 3/4 wearable tooling. */
+        internal const val LEGACY_DIR: String = "/home/owner/share/tmp/sdk_tools"
         /** pkgcmd's "Image error": -w could not mount the package; normal installation may still work. */
         private const val IMAGE_ERROR = -24
+        /** pkgcmd's side-loading refusal; try the regular package-manager path once. */
+        private const val SIDE_LOADING_ERROR = -27
+        private val RETRYABLE_INSTALL_ERRORS = setOf(IMAGE_ERROR, SIDE_LOADING_ERROR)
+        private const val DIRECTORY_READY_MARKER = "__TAM_WATCH_INSTALL_DIR_READY__"
+        private const val PACKAGE_READY_MARKER = "__TAM_WATCH_PACKAGE_READY__"
+        private const val MAX_DIAGNOSTIC_CHARS = 16 * 1024
+        private const val MAX_STAGING_CONTEXT_CHARS = 2 * 1024
         private val HEX16 = "[0-9a-f]".repeat(16)
         private val PACKAGE_ID = Regex("[A-Za-z0-9._][A-Za-z0-9._-]{0,127}")
         private val LIST_LINE = Regex("pkg_type \\[(\\w+)]\\s+pkgid \\[([^\\]]+)]\\s+name \\[(.*)]\\s+version \\[([^\\]]*)]")
